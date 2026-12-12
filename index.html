@@ -304,6 +304,7 @@
       <label class="currency-control" for="currency">
         Moeda
         <select id="currency" aria-label="Moeda">
+          <option value="AOA">Kz AOA</option>
           <option value="BRL">R$ BRL</option>
           <option value="USD">$ USD</option>
           <option value="EUR">€ EUR</option>
@@ -348,7 +349,7 @@
         <div class="income-box">
           <label for="income">Quanto você recebeu neste dia?</label>
           <div class="money-input">
-            <span id="currency-symbol">R$</span>
+            <span id="currency-symbol">Kz</span>
             <input id="income" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
           </div>
         </div>
@@ -421,11 +422,11 @@
           return {
             categories: Array.isArray(saved.categories) ? saved.categories : defaultCategories,
             entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
-            currency: ["BRL", "USD", "EUR"].includes(saved.currency) ? saved.currency : "BRL"
+            currency: ["AOA", "USD", "EUR"].includes(saved.currency) ? saved.currency : "AOA"
           };
         } catch (error) {
           console.error("Não foi possível carregar os dados salvos.", error);
-          return { categories: defaultCategories, entries: {}, currency: "BRL" };
+          return { categories: defaultCategories, entries: {}, currency: "AOA" };
         }
       }
 
@@ -441,7 +442,7 @@
       }
 
       function money(value) {
-        return new Intl.NumberFormat("pt-BR", {
+        return new Intl.NumberFormat(state.currency === "AOA" ? "pt-AO" : "pt-BR", {
           style: "currency",
           currency: state.currency,
           minimumFractionDigits: 2,
@@ -525,7 +526,7 @@
         const savedEntry = state.entries[dateString];
         const income = Math.max(0, Number(elements.income.value) || 0);
         const { shares, totalTarget, allocated, remainder } = calculatedShares(income, dateString);
-        const currencySymbol = new Intl.NumberFormat("pt-BR", {
+        const currencySymbol = new Intl.NumberFormat(state.currency === "AOA" ? "pt-AO" : "pt-BR", {
           style: "currency", currency: state.currency
         }).formatToParts(0).find(part => part.type === "currency")?.value || state.currency;
 
