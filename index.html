@@ -279,6 +279,116 @@
     .save-message { color: var(--green); font-size: 12px; }
     .save-message.error { color: #b42318; }
 
+    .savings-panel { margin-top: 18px; }
+    .savings-goal-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+    .savings-goal-form input,
+    .savings-contribution-form input {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: white;
+      color: var(--ink);
+    }
+    .savings-goal-form .income-box { min-width: 0; }
+    .savings-goal-form .money-input input { padding-left: 38px; }
+    .savings-goals { display: grid; gap: 14px; }
+    .savings-empty {
+      padding: 18px;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+    .savings-goal-card {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .savings-goal-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .savings-goal-name { font-size: 15px; font-weight: 750; }
+    .savings-goal-target { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .savings-delete {
+      flex: 0 0 auto;
+      min-height: 34px;
+      padding: 0 10px;
+      border: 1px solid #efb9b2;
+      border-radius: 9px;
+      background: #fff;
+      color: #b42318;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .savings-progress {
+      height: 10px;
+      margin: 15px 0 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--green-soft);
+    }
+    .savings-progress-bar {
+      height: 100%;
+      border-radius: inherit;
+      background: var(--green);
+      transition: width .2s ease;
+    }
+    .savings-progress-label { color: var(--green); font-size: 12px; font-weight: 750; }
+    .savings-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .savings-stat-label { color: var(--muted); font-size: 11px; }
+    .savings-stat-value { margin-top: 4px; font-size: 13px; font-weight: 750; overflow-wrap: anywhere; }
+    .savings-stat-value.saved { color: var(--green); }
+    .savings-contribution-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(140px, .7fr) auto;
+      gap: 10px;
+      align-items: end;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .savings-contribution-form label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11px; }
+    .savings-contribution-form .money-input input { padding-left: 38px; }
+    .savings-contributions { display: grid; margin-top: 12px; }
+    .savings-contribution {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      min-height: 38px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .savings-contribution-date { color: var(--muted); }
+    .savings-contribution-amount { color: var(--green); font-weight: 700; text-align: right; }
+    .savings-contribution-delete {
+      width: 30px;
+      height: 30px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #b42318;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
     .history-list { display: grid; }
     .monthly-totals {
       margin-bottom: 18px;
@@ -416,6 +526,10 @@
       .panel { padding: 17px 14px; }
       .panel-heading { display: block; }
       .date-field { margin-top: 13px; }
+      .savings-goal-form, .savings-contribution-form { grid-template-columns: 1fr; }
+      .savings-stats { gap: 7px; }
+      .savings-stat-value { font-size: 11px; }
+      .savings-contribution-form .primary-button { width: 100%; }
       .obligation-header, .obligation-row { grid-template-columns: minmax(86px, 1fr) 86px 86px; gap: 6px; }
       .settings-row, .settings-column-labels { grid-template-columns: minmax(82px, 1fr) 96px 92px; gap: 6px; }
       .obligation-row { font-size: 12px; }
@@ -536,6 +650,31 @@
         </div>
       </section>
     </div>
+
+    <section class="panel savings-panel" aria-labelledby="savings-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="savings-title">Controle de poupança</h2>
+          <p class="panel-description">Crie metas e acompanhe cada aporte, o progresso e o valor que falta. Os dados ficam salvos neste dispositivo.</p>
+        </div>
+      </div>
+      <form id="savings-goal-form" class="savings-goal-form">
+        <div class="income-box">
+          <label for="savings-goal-name">Nome da meta</label>
+          <input id="savings-goal-name" type="text" maxlength="60" placeholder="Ex.: Comprar uma mota" required>
+        </div>
+        <div class="income-box">
+          <label for="savings-goal-target">Objetivo total</label>
+          <div class="money-input">
+            <span id="savings-currency-symbol">Kz</span>
+            <input id="savings-goal-target" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required>
+          </div>
+        </div>
+        <button class="primary-button" type="submit">Criar meta</button>
+      </form>
+      <div id="savings-message" class="save-message" role="status" aria-live="polite"></div>
+      <div id="savings-goals" class="savings-goals"></div>
+    </section>
   </main>
 
   <script>
@@ -560,7 +699,13 @@
         settings: document.querySelector("#settings-list"),
         history: document.querySelector("#history-list"),
         clearHistory: document.querySelector("#clear-history"),
-        saveMessage: document.querySelector("#save-message")
+        saveMessage: document.querySelector("#save-message"),
+        savingsGoalForm: document.querySelector("#savings-goal-form"),
+        savingsGoalName: document.querySelector("#savings-goal-name"),
+        savingsGoalTarget: document.querySelector("#savings-goal-target"),
+        savingsCurrencySymbol: document.querySelector("#savings-currency-symbol"),
+        savingsMessage: document.querySelector("#savings-message"),
+        savingsGoals: document.querySelector("#savings-goals")
       };
 
       let state = loadState();
@@ -571,11 +716,27 @@
           return {
             categories: Array.isArray(saved.categories) ? saved.categories : defaultCategories,
             entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
-            currency: ["AOA", "BRL", "USD", "EUR"].includes(saved.currency) ? saved.currency : "AOA"
+            currency: ["AOA", "BRL", "USD", "EUR"].includes(saved.currency) ? saved.currency : "AOA",
+            savingsGoals: Array.isArray(saved.savingsGoals)
+              ? saved.savingsGoals
+                .filter(goal => goal && typeof goal.id === "string" && typeof goal.name === "string")
+                .map(goal => ({
+                  ...goal,
+                  contributions: Array.isArray(goal.contributions)
+                    ? goal.contributions.filter(contribution =>
+                      contribution &&
+                      typeof contribution.id === "string" &&
+                      typeof contribution.date === "string" &&
+                      Number.isFinite(Number(contribution.amount)) &&
+                      Number(contribution.amount) > 0
+                    )
+                    : []
+                }))
+              : []
           };
         } catch (error) {
           console.error("Não foi possível carregar os dados salvos.", error);
-          return { categories: defaultCategories, entries: {}, currency: "AOA" };
+          return { categories: defaultCategories, entries: {}, currency: "AOA", savingsGoals: [] };
         }
       }
 
@@ -810,6 +971,7 @@
 
         elements.currencySymbol.textContent = currencySymbol;
         document.querySelector("#expense-currency-symbol").textContent = currencySymbol;
+        elements.savingsCurrencySymbol.textContent = currencySymbol;
         document.querySelector("#daily-total").textContent = money(totalTarget);
         document.querySelector("#income-total").textContent = money(netIncome);
         document.querySelector("#remaining-label").textContent = "Falta para completar a semana";
@@ -882,6 +1044,7 @@
         }
         renderMonthlyTotals();
         renderHistory();
+        renderSavingsGoals();
         return { income, shares, allocated, remainder };
       }
 
@@ -978,6 +1141,183 @@
         }
       }
 
+      function renderSavingsGoals() {
+        elements.savingsGoals.replaceChildren();
+        if (!state.savingsGoals.length) {
+          const empty = document.createElement("div");
+          empty.className = "savings-empty";
+          empty.textContent = "Crie sua primeira meta para começar a acompanhar a poupança.";
+          elements.savingsGoals.append(empty);
+          return;
+        }
+
+        for (const goal of state.savingsGoals) {
+          const card = document.createElement("article");
+          card.className = "savings-goal-card";
+          const heading = document.createElement("div");
+          heading.className = "savings-goal-heading";
+          const details = document.createElement("div");
+          const name = document.createElement("div");
+          name.className = "savings-goal-name";
+          name.textContent = goal.name;
+          const target = Math.max(0, Math.round((Number(goal.target) || 0) * 100) / 100);
+          const targetLabel = document.createElement("div");
+          targetLabel.className = "savings-goal-target";
+          targetLabel.textContent = `Objetivo: ${money(target)}`;
+          details.append(name, targetLabel);
+          const deleteGoal = document.createElement("button");
+          deleteGoal.type = "button";
+          deleteGoal.className = "savings-delete";
+          deleteGoal.textContent = "Excluir meta";
+          deleteGoal.addEventListener("click", () => {
+            if (!window.confirm(`Excluir a meta “${goal.name}” e todo o seu histórico de aportes?`)) return;
+            state.savingsGoals = state.savingsGoals.filter(item => item.id !== goal.id);
+            persist();
+            render();
+            elements.savingsMessage.classList.remove("error");
+            elements.savingsMessage.textContent = "Meta e histórico excluídos.";
+          });
+          heading.append(details, deleteGoal);
+          card.append(heading);
+
+          const savedCents = goal.contributions.reduce(
+            (sum, contribution) => sum + Math.round((Number(contribution.amount) || 0) * 100),
+            0
+          );
+          const saved = savedCents / 100;
+          const percentage = target > 0 ? Math.min(100, (saved / target) * 100) : 0;
+          const remaining = Math.max(0, Math.round((target - saved) * 100) / 100);
+          const progress = document.createElement("div");
+          progress.className = "savings-progress";
+          progress.setAttribute("role", "progressbar");
+          progress.setAttribute("aria-label", `Progresso da meta ${goal.name}`);
+          progress.setAttribute("aria-valuemin", "0");
+          progress.setAttribute("aria-valuemax", "100");
+          progress.setAttribute("aria-valuenow", String(Math.round(percentage * 10) / 10));
+          const progressBar = document.createElement("div");
+          progressBar.className = "savings-progress-bar";
+          progressBar.style.width = `${percentage}%`;
+          progress.append(progressBar);
+          const progressLabel = document.createElement("div");
+          progressLabel.className = "savings-progress-label";
+          progressLabel.textContent =
+            remaining === 0
+              ? `Meta concluída · ${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
+              : `${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% concluído`;
+          card.append(progress, progressLabel);
+
+          const stats = document.createElement("div");
+          stats.className = "savings-stats";
+          for (const [label, value, valueClass] of [
+            ["Acumulado", money(saved), "saved"],
+            ["Objetivo", money(target), ""],
+            ["Falta", money(remaining), ""]
+          ]) {
+            const stat = document.createElement("div");
+            const statLabel = document.createElement("div");
+            statLabel.className = "savings-stat-label";
+            statLabel.textContent = label;
+            const statValue = document.createElement("div");
+            statValue.className = `savings-stat-value${valueClass ? ` ${valueClass}` : ""}`;
+            statValue.textContent = value;
+            stat.append(statLabel, statValue);
+            stats.append(stat);
+          }
+          card.append(stats);
+
+          const contributionForm = document.createElement("form");
+          contributionForm.className = "savings-contribution-form";
+          const amountField = document.createElement("div");
+          const amountLabel = document.createElement("label");
+          amountLabel.textContent = "Valor do aporte";
+          const moneyInput = document.createElement("div");
+          moneyInput.className = "money-input";
+          const currency = document.createElement("span");
+          currency.textContent = elements.savingsCurrencySymbol.textContent;
+          const amountInput = document.createElement("input");
+          amountInput.type = "number";
+          amountInput.min = "0.01";
+          amountInput.step = "0.01";
+          amountInput.inputMode = "decimal";
+          amountInput.placeholder = "0,00";
+          amountInput.required = true;
+          moneyInput.append(currency, amountInput);
+          amountField.append(amountLabel, moneyInput);
+
+          const dateField = document.createElement("div");
+          const dateLabel = document.createElement("label");
+          dateLabel.textContent = "Data do aporte";
+          const dateInput = document.createElement("input");
+          dateInput.type = "date";
+          dateInput.value = localDateString();
+          dateInput.required = true;
+          dateLabel.append(dateInput);
+          dateField.append(dateLabel);
+
+          const addContribution = document.createElement("button");
+          addContribution.type = "submit";
+          addContribution.className = "primary-button";
+          addContribution.textContent = "Adicionar aporte";
+          contributionForm.append(amountField, dateField, addContribution);
+          contributionForm.addEventListener("submit", event => {
+            event.preventDefault();
+            const amount = Number(amountInput.value);
+            const date = dateInput.value;
+            if (!Number.isFinite(amount) || amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+              elements.savingsMessage.classList.add("error");
+              elements.savingsMessage.textContent = "Informe um valor e uma data válidos para o aporte.";
+              return;
+            }
+            goal.contributions.push({
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              amount: Math.round(amount * 100) / 100,
+              date
+            });
+            persist();
+            render();
+            elements.savingsMessage.classList.remove("error");
+            elements.savingsMessage.textContent = `Aporte de ${money(amount)} registrado em “${goal.name}”.`;
+          });
+          card.append(contributionForm);
+
+          const contributions = document.createElement("div");
+          contributions.className = "savings-contributions";
+          [...goal.contributions]
+            .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+            .forEach(contribution => {
+              const row = document.createElement("div");
+              row.className = "savings-contribution";
+              const contributionDate = new Date(`${contribution.date}T12:00:00`);
+              const date = document.createElement("span");
+              date.className = "savings-contribution-date";
+              date.textContent = contributionDate.toLocaleDateString("pt-BR", {
+                day: "2-digit", month: "short", year: "numeric"
+              });
+              const amount = document.createElement("span");
+              amount.className = "savings-contribution-amount";
+              amount.textContent = money(Number(contribution.amount) || 0);
+              const remove = document.createElement("button");
+              remove.type = "button";
+              remove.className = "savings-contribution-delete";
+              remove.textContent = "×";
+              remove.title = "Excluir este aporte";
+              remove.setAttribute("aria-label", `Excluir aporte de ${money(Number(contribution.amount) || 0)}`);
+              remove.addEventListener("click", () => {
+                if (!window.confirm(`Excluir o aporte de ${money(Number(contribution.amount) || 0)}?`)) return;
+                goal.contributions = goal.contributions.filter(item => item.id !== contribution.id);
+                persist();
+                render();
+                elements.savingsMessage.classList.remove("error");
+                elements.savingsMessage.textContent = "Aporte excluído.";
+              });
+              row.append(date, amount, remove);
+              contributions.append(row);
+            });
+          if (goal.contributions.length) card.append(contributions);
+          elements.savingsGoals.append(card);
+        }
+      }
+
       elements.date.value = localDateString();
       elements.currency.value = state.currency;
       renderSettings();
@@ -986,6 +1326,28 @@
         elements.expense.value = state.entries[elements.date.value].expense || 0;
       }
       render();
+
+      elements.savingsGoalForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const name = elements.savingsGoalName.value.trim();
+        const target = Number(elements.savingsGoalTarget.value);
+        if (!name || !Number.isFinite(target) || target <= 0) {
+          elements.savingsMessage.classList.add("error");
+          elements.savingsMessage.textContent = "Informe um nome e um objetivo total maior que zero.";
+          return;
+        }
+        state.savingsGoals.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          name,
+          target: Math.round(target * 100) / 100,
+          contributions: []
+        });
+        persist();
+        elements.savingsGoalForm.reset();
+        render();
+        elements.savingsMessage.classList.remove("error");
+        elements.savingsMessage.textContent = `Meta “${name}” criada.`;
+      });
 
       elements.income.addEventListener("input", () => {
         elements.saveMessage.textContent = "";
