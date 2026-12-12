@@ -427,7 +427,7 @@
         </div>
 
         <div class="obligation-header" aria-hidden="true">
-          <span>Em fila para que conta ir</span><span style="text-align:right">Meta diária</span><span style="text-align:right">Distribuir</span>
+          <span>Obrigação</span><span style="text-align:right">Meta diária</span><span style="text-align:right">Distribuir</span>
         </div>
         <div id="obligation-list" class="obligation-list"></div>
         <div class="button-row">
@@ -444,7 +444,7 @@
           <div id="settings-list"></div>
           <div class="settings-actions"><button id="save-settings" class="secondary-button" type="button">Salvar valores</button></div>
         </details>
-        <p class="footnote">A distribuição fecha primeiro o restante semanal do Carro (46%), depois Emergência (12%), Poupanças (6%) e as demais obrigações da maior para a menor percentagem calculada. A conta de destino aparece em cada linha da fila. Por isso, quando o rendimento acabar antes, as obrigações menores podem receber zero. Nenhuma obrigação recebe acima da própria meta semanal ou diária. Se a renda superar todas as metas, o excedente fica sem destinação.</p>
+        <p class="footnote">A distribuição fecha primeiro o restante semanal do Carro (46%), depois Emergência (12%), Poupanças (6%) e as demais obrigações da maior para a menor percentagem calculada. Por isso, quando o rendimento acabar antes, as obrigações menores podem receber zero. Nenhuma obrigação recebe acima da própria meta semanal ou diária. Se a renda superar todas as metas, o excedente fica sem destinação.</p>
       </section>
 
       <section class="panel" aria-labelledby="history-title">
@@ -466,12 +466,12 @@
     (() => {
       const STORAGE_KEY = "meu-rendimento-v1";
       const defaultCategories = [
-        { id: "carro", name: "Carro", account: "Bic Esposa", amount: 180000, period: "weekly" },
-        { id: "casa", name: "Casa", account: "Bai Esposa", amount: 120000, period: "monthly" },
-        { id: "emergencia", name: "Emergência", account: "Bai Pessoal", amount: 50000, period: "weekly" },
-        { id: "poupancas", name: "Poupanças", account: "Millenium Pessoal / Bai Pessoal", amount: 100000, period: "monthly" },
-        { id: "operacional", name: "Operacional", account: "Bic Pessoal", amount: 14000, period: "daily" },
-        { id: "outros", name: "Outros", account: "Bic Pessoal", amount: 2000, period: "daily" }
+        { id: "carro", name: "Carro", amount: 180000, period: "weekly" },
+        { id: "casa", name: "Casa", amount: 120000, period: "monthly" },
+        { id: "emergencia", name: "Emergência", amount: 50000, period: "weekly" },
+        { id: "poupancas", name: "Poupanças", amount: 100000, period: "monthly" },
+        { id: "operacional", name: "Operacional", amount: 14000, period: "daily" },
+        { id: "outros", name: "Outros", amount: 2000, period: "daily" }
       ];
       const periods = { daily: "Diário", weekly: "Semanal", monthly: "Mensal" };
       const elements = {
@@ -491,16 +491,8 @@
       function loadState() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-          const categories = Array.isArray(saved.categories)
-            ? defaultCategories.map(defaultCategory => {
-                const savedCategory = saved.categories.find(category => category.id === defaultCategory.id);
-                return savedCategory
-                  ? { ...defaultCategory, ...savedCategory }
-                  : defaultCategory;
-              })
-            : defaultCategories;
           return {
-            categories,
+            categories: Array.isArray(saved.categories) ? saved.categories : defaultCategories,
             entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
             currency: ["AOA", "USD", "EUR"].includes(saved.currency) ? saved.currency : "AOA"
           };
@@ -686,8 +678,7 @@
             <label for="amount-${category.id}"></label>
             <input id="amount-${category.id}" type="number" min="0" step="0.01" inputmode="decimal">
             <select id="period-${category.id}" aria-label="Frequência"></select>`;
-          row.querySelector("label").textContent =
-            `${category.account || "Conta não definida"} — ${category.name}`;
+          row.querySelector("label").textContent = category.name;
           row.querySelector("input").value = category.amount;
           row.querySelector("select").innerHTML = Object.entries(periods)
             .map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
@@ -752,8 +743,7 @@
           row.className = "remaining-row";
           const name = document.createElement("div");
           name.className = "remaining-name";
-          name.textContent =
-            `${item.category.account || "Conta não definida"} — ${item.category.name}`;
+          name.textContent = item.category.name;
           const percentage = document.createElement("div");
           percentage.className = "remaining-percent";
           percentage.textContent =
@@ -792,8 +782,7 @@
           row.className = "obligation-row";
           const category = document.createElement("div");
           category.innerHTML = '<div class="obligation-name"></div><div class="obligation-target"></div>';
-          category.querySelector(".obligation-name").textContent =
-            `${item.category.account || "Conta não definida"} — ${item.category.name}`;
+          category.querySelector(".obligation-name").textContent = item.category.name;
           const percentage = priorityPercentages().get(item.category.id) || 0;
           category.querySelector(".obligation-target").textContent =
             `${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% · ${money(item.category.amount)} ${periods[item.category.period].toLowerCase()}`;
