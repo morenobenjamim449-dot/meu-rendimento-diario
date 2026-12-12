@@ -558,6 +558,12 @@
         return amountCents / 100;
       }
 
+      function monthlyTarget(category) {
+        if (category.period === "monthly") return category.amount;
+        if (category.period === "weekly") return category.amount * 52 / 12;
+        return category.amount * 365 / 12;
+      }
+
       function weeklyAllocations(dates, previewDate, previewShares) {
         const startDate = dates[0];
         const endDate = dates[dates.length - 1];
@@ -785,7 +791,7 @@
           category.querySelector(".obligation-name").textContent = item.category.name;
           const percentage = priorityPercentages().get(item.category.id) || 0;
           category.querySelector(".obligation-target").textContent =
-            `${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% · ${money(item.category.amount)} ${periods[item.category.period].toLowerCase()}`;
+            `${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% · ${money(monthlyTarget(item.category))} por mês`;
           const target = document.createElement("div");
           target.className = "obligation-daily";
           target.textContent = money(item.target);
