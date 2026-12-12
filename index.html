@@ -128,14 +128,14 @@
     .remaining-header,
     .remaining-row {
       display: grid;
-      grid-template-columns: minmax(90px, 1fr) 82px 82px;
-      gap: 8px;
+      grid-template-columns: minmax(70px, 1fr) repeat(3, minmax(0, 68px));
+      gap: 4px;
       align-items: center;
     }
     .remaining-header {
       padding: 8px 0 6px;
       color: var(--muted);
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 650;
       text-align: right;
       text-transform: uppercase;
@@ -144,11 +144,13 @@
     .remaining-row {
       min-height: 32px;
       border-top: 1px solid var(--line);
-      font-size: 11px;
+      font-size: 10px;
     }
     .remaining-name { font-weight: 650; }
     .remaining-meta,
+    .remaining-entered,
     .remaining-value { text-align: right; white-space: nowrap; }
+    .remaining-entered { color: var(--green); font-weight: 650; }
     .remaining-value { color: var(--orange); font-weight: 750; }
     .remaining-value.done { color: var(--green); }
 
@@ -319,6 +321,9 @@
       .obligation-header, .obligation-row { grid-template-columns: minmax(86px, 1fr) 86px 86px; gap: 6px; }
       .settings-row, .settings-column-labels { grid-template-columns: minmax(82px, 1fr) 96px 92px; gap: 6px; }
       .obligation-row { font-size: 12px; }
+      .remaining-header, .remaining-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+      .remaining-header { font-size: 8px; }
+      .remaining-row { font-size: 9px; }
     }
   </style>
 </head>
@@ -358,9 +363,9 @@
         <div class="summary-note">Renda informada para a data selecionada</div>
       </article>
       <article class="summary-card remaining">
-        <div class="summary-label" id="remaining-label">Falta para a meta</div>
+        <div class="summary-label" id="remaining-label">Falta na semana</div>
         <div class="summary-value" id="remaining-total">—</div>
-        <div class="summary-note" id="remaining-note">Valor ainda não coberto</div>
+        <div class="summary-note" id="remaining-note">Soma do que falta em cada obrigação</div>
         <div id="remaining-breakdown" class="remaining-breakdown"></div>
       </article>
     </section>
@@ -500,6 +505,39 @@
         return amountCents / 100;
       }
 
+      function weekDates(dateString) {
+        const selectedDate = new Date(`${dateString}T12:00:00`);
+        const monday = new Date(selectedDate);
+        monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+        return Array.from({ length: 7 }, (_, index) => {
+          const date = new Date(monday);
+          date.setDate(monday.getDate() + index);
+          return localDateString(date);
+        });
+      }
+
+      function weeklyTarget(category) {
+        const amountCents = Math.round(category.amount * 100);
+        if (category.period === "daily") return amountCents * 7 / 100;
+        if (category.period === "monthly") return Math.round(amountCents * 12 / 52) / 100;
+        return amountCents / 100;
+      }
+
+      function weeklyAllocations(dates) {
+        const startDate = dates[0];
+        const endDate = dates[dates.length - 1];
+        const allocations = new Map(state.categories.map(category => [category.id, 0]));
+        for (const [dateString, entry] of Object.entries(state.entries)) {
+          if (dateString < startDate || dateString > endDate || !Array.isArray(entry.allocations)) continue;
+          for (const allocation of entry.allocations) {
+            if (allocations.has(allocation.id) && Number.isFinite(allocation.amount)) {
+              allocations.set(allocation.id, allocations.get(allocation.id) + Math.round(allocation.amount * 100));
+            }
+          }
+        }
+        return new Map([...allocations].map(([id, cents]) => [id, cents / 100]));
+      }
+
       function calculatedShares(income, dateString) {
         const targets = state.categories.map(category => ({
           category,
@@ -558,6 +596,22 @@
         const savedEntry = state.entries[dateString];
         const income = Math.max(0, Number(elements.income.value) || 0);
         const { shares, totalTarget, allocated, remainder } = calculatedShares(income, dateString);
+        const dates = weekDates(dateString);
+        const enteredByCategory = weeklyAllocations(dates);
+        const weeklyRows = state.categories.map(category => {
+          const target = weeklyTarget(category);
+          const entered = enteredByCategory.get(category.id) || 0;
+          return { category, target, entered, missing: Math.max(0, target - entered) };
+        });
+        const weeklyMissing = weeklyRows.reduce(
+          (sum, item) => sum + Math.round(item.missing * 100),
+          0
+        ) / 100;
+        const weekLabel = `Semana ${new Date(`${dates[0]}T12:00:00`).toLocaleDateString("pt-BR", {
+          day: "2-digit", month: "short"
+        })} a ${new Date(`${dates[6]}T12:00:00`).toLocaleDateString("pt-BR", {
+          day: "2-digit", month: "short", year: "numeric"
+        })}`;
         const currencySymbol = new Intl.NumberFormat(state.currency === "AOA" ? "pt-AO" : "pt-BR", {
           style: "currency", currency: state.currency
         }).formatToParts(0).find(part => part.type === "currency")?.value || state.currency;
@@ -565,19 +619,17 @@
         elements.currencySymbol.textContent = currencySymbol;
         document.querySelector("#daily-total").textContent = money(totalTarget);
         document.querySelector("#income-total").textContent = money(income);
-        document.querySelector("#remaining-label").textContent = income < totalTarget ? "Falta para a meta" : "Excedente do dia";
-        document.querySelector("#remaining-total").textContent = money(income < totalTarget ? totalTarget - income : remainder);
-        document.querySelector("#remaining-note").textContent = income < totalTarget
-          ? "Valor ainda não coberto"
-          : "Renda que não foi destinada às obrigações";
+        document.querySelector("#remaining-label").textContent = "Falta para completar a semana";
+        document.querySelector("#remaining-total").textContent = money(weeklyMissing);
+        document.querySelector("#remaining-note").textContent =
+          `${weekLabel} · Diária × 7; mensal × 12 ÷ 52`;
         const remainingBreakdown = document.querySelector("#remaining-breakdown");
         remainingBreakdown.replaceChildren();
         const header = document.createElement("div");
         header.className = "remaining-header";
-        header.innerHTML = "<span>Obrigação</span><span>Meta</span><span>Falta</span>";
+        header.innerHTML = "<span>Obrigação</span><span>Meta semana</span><span>Já entrou</span><span>Falta</span>";
         remainingBreakdown.append(header);
-        for (const item of shares) {
-          const missing = Math.max(0, item.target - item.share);
+        for (const item of weeklyRows) {
           const row = document.createElement("div");
           row.className = "remaining-row";
           const name = document.createElement("div");
@@ -586,10 +638,13 @@
           const meta = document.createElement("div");
           meta.className = "remaining-meta";
           meta.textContent = money(item.target);
+          const entered = document.createElement("div");
+          entered.className = "remaining-entered";
+          entered.textContent = money(item.entered);
           const remaining = document.createElement("div");
-          remaining.className = `remaining-value${missing === 0 ? " done" : ""}`;
-          remaining.textContent = money(missing);
-          row.append(name, meta, remaining);
+          remaining.className = `remaining-value${item.missing === 0 ? " done" : ""}`;
+          remaining.textContent = money(item.missing);
+          row.append(name, meta, entered, remaining);
           remainingBreakdown.append(row);
         }
         document.querySelector("#daily-total-note").textContent =
