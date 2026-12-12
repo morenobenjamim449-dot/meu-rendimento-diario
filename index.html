@@ -120,6 +120,37 @@
     .summary-note { margin-top: 4px; color: var(--muted); font-size: 12px; }
     .summary-card.total .summary-value { color: var(--green); }
     .summary-card.remaining .summary-value { color: var(--orange); }
+    .remaining-breakdown {
+      display: grid;
+      margin-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .remaining-header,
+    .remaining-row {
+      display: grid;
+      grid-template-columns: minmax(90px, 1fr) 82px 82px;
+      gap: 8px;
+      align-items: center;
+    }
+    .remaining-header {
+      padding: 8px 0 6px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 650;
+      text-align: right;
+      text-transform: uppercase;
+    }
+    .remaining-header span:first-child { text-align: left; }
+    .remaining-row {
+      min-height: 32px;
+      border-top: 1px solid var(--line);
+      font-size: 11px;
+    }
+    .remaining-name { font-weight: 650; }
+    .remaining-meta,
+    .remaining-value { text-align: right; white-space: nowrap; }
+    .remaining-value { color: var(--orange); font-weight: 750; }
+    .remaining-value.done { color: var(--green); }
 
     .layout {
       display: grid;
@@ -330,6 +361,7 @@
         <div class="summary-label" id="remaining-label">Falta para a meta</div>
         <div class="summary-value" id="remaining-total">—</div>
         <div class="summary-note" id="remaining-note">Valor ainda não coberto</div>
+        <div id="remaining-breakdown" class="remaining-breakdown"></div>
       </article>
     </section>
 
@@ -538,6 +570,28 @@
         document.querySelector("#remaining-note").textContent = income < totalTarget
           ? "Valor ainda não coberto"
           : "Renda que não foi destinada às obrigações";
+        const remainingBreakdown = document.querySelector("#remaining-breakdown");
+        remainingBreakdown.replaceChildren();
+        const header = document.createElement("div");
+        header.className = "remaining-header";
+        header.innerHTML = "<span>Obrigação</span><span>Meta</span><span>Falta</span>";
+        remainingBreakdown.append(header);
+        for (const item of shares) {
+          const missing = Math.max(0, item.target - item.share);
+          const row = document.createElement("div");
+          row.className = "remaining-row";
+          const name = document.createElement("div");
+          name.className = "remaining-name";
+          name.textContent = item.category.name;
+          const meta = document.createElement("div");
+          meta.className = "remaining-meta";
+          meta.textContent = money(item.target);
+          const remaining = document.createElement("div");
+          remaining.className = `remaining-value${missing === 0 ? " done" : ""}`;
+          remaining.textContent = money(missing);
+          row.append(name, meta, remaining);
+          remainingBreakdown.append(row);
+        }
         document.querySelector("#daily-total-note").textContent =
           `Metas calculadas para ${new Date(`${dateString}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`;
 
