@@ -282,11 +282,13 @@
     .savings-panel { margin-top: 18px; }
     .savings-goal-form {
       display: grid;
-      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(120px, .7fr) auto;
       gap: 12px;
       align-items: end;
       margin-bottom: 20px;
     }
+    .savings-link-field { display: grid; gap: 6px; margin-bottom: 18px; color: var(--muted); font-size: 12px; }
+    .savings-link-field select { width: 100%; padding: 0 10px; }
     .savings-goal-form input,
     .savings-contribution-form input {
       width: 100%;
@@ -297,6 +299,7 @@
       background: white;
       color: var(--ink);
     }
+    .savings-goal-form select { width: 100%; min-height: 44px; padding: 0 10px; }
     .savings-goal-form .income-box { min-width: 0; }
     .savings-goal-form .money-input input { padding-left: 38px; }
     .savings-goals { display: grid; gap: 14px; }
@@ -655,9 +658,14 @@
       <div class="panel-heading">
         <div>
           <h2 id="savings-title">Controle de poupança</h2>
-          <p class="panel-description">Crie metas e acompanhe cada aporte, o progresso e o valor que falta. Os dados ficam salvos neste dispositivo.</p>
+          <p class="panel-description">Crie metas e acompanhe os aportes, o progresso e o prazo em meses. Os dados ficam salvos neste dispositivo.</p>
         </div>
       </div>
+      <label class="savings-link-field" for="savings-linked-goal">
+      Meta que recebe os valores da obrigação Poupanças
+      <select id="savings-linked-goal" aria-describedby="savings-link-description"></select>
+      </label>
+      <p class="panel-description" id="savings-link-description">Os lançamentos salvos na obrigação Poupanças são adicionados automaticamente à meta selecionada. O medidor mostra quantos meses da meta já estão cobertos pelo valor acumulado.</p>
       <form id="savings-goal-form" class="savings-goal-form">
         <div class="income-box">
           <label for="savings-goal-name">Nome da meta</label>
@@ -669,6 +677,18 @@
             <span id="savings-currency-symbol">Kz</span>
             <input id="savings-goal-target" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required>
           </div>
+        </div>
+        <div class="income-box">
+          <label for="savings-goal-period">Prazo da meta</label>
+          <select id="savings-goal-period">
+            <option value="6">6 meses</option>
+            <option value="7">7 meses</option>
+            <option value="8">8 meses</option>
+            <option value="9">9 meses</option>
+            <option value="10">10 meses</option>
+            <option value="11">11 meses</option>
+            <option value="12">12 meses</option>
+          </select>
         </div>
         <button class="primary-button" type="submit">Criar meta</button>
       </form>
@@ -703,6 +723,8 @@
         savingsGoalForm: document.querySelector("#savings-goal-form"),
         savingsGoalName: document.querySelector("#savings-goal-name"),
         savingsGoalTarget: document.querySelector("#savings-goal-target"),
+        savingsGoalPeriod: document.querySelector("#savings-goal-period"),
+        savingsLinkedGoal: document.querySelector("#savings-linked-goal"),
         savingsCurrencySymbol: document.querySelector("#savings-currency-symbol"),
         savingsMessage: document.querySelector("#savings-message"),
         savingsGoals: document.querySelector("#savings-goals")
@@ -713,30 +735,53 @@
       function loadState() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+          const savingsGoals = Array.isArray(saved.savingsGoals)
+            ? saved.savingsGoals
+              .filter(goal => goal && typeof goal.id === "string" && typeof goal.name === "string")
+              .map(goal => ({
+                ...goal,
+                period: Number.isInteger(Number(goal.period)) && Number(goal.period) >= 6 && Number(goal.period) <= 12
+                  ? Number(goal.period)
+                  : 6,
+                contributions: Array.isArray(goal.contributions)
+                  ? goal.contributions.filter(contribution =>
+                    contribution &&
+                    typeof contribution.id === "string" &&
+                    typeof contribution.date === "string" &&
+                    Number.isFinite(Number(contribution.amount)) &&
+                    Number(contribution.amount) > 0
+                  )
+                  : []
+              }))
+            : [];
+          const savingsLinkedGoalId = savingsGoals.some(goal => goal.id === saved.savingsLinkedGoalId)
+            ? saved.savingsLinkedGoalId
+            : savingsGoals[0]?.id || "";
+          const entries = saved.entries && typeof saved.entries === "object" ? saved.entries : {};
+          for (const entry of Object.values(entries)) {
+            if (
+              entry &&
+              typeof entry === "object" &&
+              !entry.savingsGoalId &&
+              savingsLinkedGoalId &&
+              Array.isArray(entry.allocations) &&
+              entry.allocations.some(allocation =>
+                allocation?.id === "poupancas" && Number(allocation.amount) > 0
+              )
+            ) {
+              entry.savingsGoalId = savingsLinkedGoalId;
+            }
+          }
           return {
             categories: Array.isArray(saved.categories) ? saved.categories : defaultCategories,
-            entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
+            entries,
             currency: ["AOA", "BRL", "USD", "EUR"].includes(saved.currency) ? saved.currency : "AOA",
-            savingsGoals: Array.isArray(saved.savingsGoals)
-              ? saved.savingsGoals
-                .filter(goal => goal && typeof goal.id === "string" && typeof goal.name === "string")
-                .map(goal => ({
-                  ...goal,
-                  contributions: Array.isArray(goal.contributions)
-                    ? goal.contributions.filter(contribution =>
-                      contribution &&
-                      typeof contribution.id === "string" &&
-                      typeof contribution.date === "string" &&
-                      Number.isFinite(Number(contribution.amount)) &&
-                      Number(contribution.amount) > 0
-                    )
-                    : []
-                }))
-              : []
+            savingsGoals,
+            savingsLinkedGoalId
           };
         } catch (error) {
           console.error("Não foi possível carregar os dados salvos.", error);
-          return { categories: defaultCategories, entries: {}, currency: "AOA", savingsGoals: [] };
+          return { categories: defaultCategories, entries: {}, currency: "AOA", savingsGoals: [], savingsLinkedGoalId: "" };
         }
       }
 
@@ -1142,6 +1187,20 @@
       }
 
       function renderSavingsGoals() {
+        elements.savingsLinkedGoal.replaceChildren();
+        const noGoal = document.createElement("option");
+        noGoal.value = "";
+        noGoal.textContent = state.savingsGoals.length ? "Não vincular a uma meta" : "Crie uma meta para vincular";
+        elements.savingsLinkedGoal.append(noGoal);
+        for (const goal of state.savingsGoals) {
+          const option = document.createElement("option");
+          option.value = goal.id;
+          option.textContent = goal.name;
+          elements.savingsLinkedGoal.append(option);
+        }
+        elements.savingsLinkedGoal.value = state.savingsLinkedGoalId;
+        elements.savingsLinkedGoal.disabled = state.savingsGoals.length === 0;
+
         elements.savingsGoals.replaceChildren();
         if (!state.savingsGoals.length) {
           const empty = document.createElement("div");
@@ -1163,7 +1222,9 @@
           const target = Math.max(0, Math.round((Number(goal.target) || 0) * 100) / 100);
           const targetLabel = document.createElement("div");
           targetLabel.className = "savings-goal-target";
-          targetLabel.textContent = `Objetivo: ${money(target)}`;
+          const duration = Number(goal.period) || 6;
+          const monthlyPace = duration > 0 ? target / duration : 0;
+          targetLabel.textContent = `Objetivo: ${money(target)} · ${duration} meses · ${money(monthlyPace)} por mês`;
           details.append(name, targetLabel);
           const deleteGoal = document.createElement("button");
           deleteGoal.type = "button";
@@ -1172,6 +1233,15 @@
           deleteGoal.addEventListener("click", () => {
             if (!window.confirm(`Excluir a meta “${goal.name}” e todo o seu histórico de aportes?`)) return;
             state.savingsGoals = state.savingsGoals.filter(item => item.id !== goal.id);
+            if (state.savingsLinkedGoalId === goal.id) {
+              state.savingsLinkedGoalId = state.savingsGoals[0]?.id || "";
+              for (const entry of Object.values(state.entries)) {
+                if (entry?.savingsGoalId === goal.id) {
+                  if (state.savingsLinkedGoalId) entry.savingsGoalId = state.savingsLinkedGoalId;
+                  else delete entry.savingsGoalId;
+                }
+              }
+            }
             persist();
             render();
             elements.savingsMessage.classList.remove("error");
@@ -1180,30 +1250,53 @@
           heading.append(details, deleteGoal);
           card.append(heading);
 
-          const savedCents = goal.contributions.reduce(
+          const linkedContributions = Object.entries(state.entries).flatMap(([date, entry]) => {
+            if (entry?.savingsGoalId !== goal.id || !Array.isArray(entry.allocations)) return [];
+            return entry.allocations
+              .filter(allocation =>
+                allocation?.id === "poupancas" &&
+                Number.isFinite(Number(allocation.amount)) &&
+                Number(allocation.amount) > 0
+              )
+              .map(allocation => ({
+                id: `entry:${date}`,
+                amount: Number(allocation.amount),
+                date,
+                source: "obligation"
+              }));
+          });
+          const allContributions = [
+            ...goal.contributions.map(contribution => ({ ...contribution, source: "manual" })),
+            ...linkedContributions
+          ];
+          const savedCents = allContributions.reduce(
             (sum, contribution) => sum + Math.round((Number(contribution.amount) || 0) * 100),
             0
           );
           const saved = savedCents / 100;
           const percentage = target > 0 ? Math.min(100, (saved / target) * 100) : 0;
+          const monthsCovered = monthlyPace > 0
+            ? Math.min(duration, Math.round((saved / monthlyPace) * 10) / 10)
+            : 0;
           const remaining = Math.max(0, Math.round((target - saved) * 100) / 100);
           const progress = document.createElement("div");
           progress.className = "savings-progress";
           progress.setAttribute("role", "progressbar");
-          progress.setAttribute("aria-label", `Progresso da meta ${goal.name}`);
+          progress.setAttribute("aria-label", `Meses financiados da meta ${goal.name}`);
           progress.setAttribute("aria-valuemin", "0");
-          progress.setAttribute("aria-valuemax", "100");
-          progress.setAttribute("aria-valuenow", String(Math.round(percentage * 10) / 10));
+          progress.setAttribute("aria-valuemax", String(duration));
+          progress.setAttribute("aria-valuenow", String(monthsCovered));
+          progress.setAttribute("aria-valuetext", `${monthsCovered} de ${duration} meses financiados`);
           const progressBar = document.createElement("div");
           progressBar.className = "savings-progress-bar";
-          progressBar.style.width = `${percentage}%`;
+          progressBar.style.width = `${Math.min(100, (monthsCovered / duration) * 100)}%`;
           progress.append(progressBar);
           const progressLabel = document.createElement("div");
           progressLabel.className = "savings-progress-label";
           progressLabel.textContent =
             remaining === 0
-              ? `Meta concluída · ${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
-              : `${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% concluído`;
+              ? `Meta concluída · ${duration} de ${duration} meses financiados`
+              : `${monthsCovered.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} de ${duration} meses financiados · ${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% da meta`;
           card.append(progress, progressLabel);
 
           const stats = document.createElement("div");
@@ -1280,9 +1373,9 @@
           });
           card.append(contributionForm);
 
-          const contributions = document.createElement("div");
-          contributions.className = "savings-contributions";
-          [...goal.contributions]
+          const contributionsList = document.createElement("div");
+          contributionsList.className = "savings-contributions";
+          [...allContributions]
             .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
             .forEach(contribution => {
               const row = document.createElement("div");
@@ -1296,24 +1389,31 @@
               const amount = document.createElement("span");
               amount.className = "savings-contribution-amount";
               amount.textContent = money(Number(contribution.amount) || 0);
-              const remove = document.createElement("button");
-              remove.type = "button";
-              remove.className = "savings-contribution-delete";
-              remove.textContent = "×";
-              remove.title = "Excluir este aporte";
-              remove.setAttribute("aria-label", `Excluir aporte de ${money(Number(contribution.amount) || 0)}`);
-              remove.addEventListener("click", () => {
-                if (!window.confirm(`Excluir o aporte de ${money(Number(contribution.amount) || 0)}?`)) return;
-                goal.contributions = goal.contributions.filter(item => item.id !== contribution.id);
-                persist();
-                render();
-                elements.savingsMessage.classList.remove("error");
-                elements.savingsMessage.textContent = "Aporte excluído.";
-              });
-              row.append(date, amount, remove);
-              contributions.append(row);
+              if (contribution.source === "obligation") {
+                const source = document.createElement("span");
+                source.className = "savings-contribution-date";
+                source.textContent = "Obrigação Poupanças";
+                row.append(date, amount, source);
+              } else {
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.className = "savings-contribution-delete";
+                remove.textContent = "×";
+                remove.title = "Excluir este aporte";
+                remove.setAttribute("aria-label", `Excluir aporte de ${money(Number(contribution.amount) || 0)}`);
+                remove.addEventListener("click", () => {
+                  if (!window.confirm(`Excluir o aporte de ${money(Number(contribution.amount) || 0)}?`)) return;
+                  goal.contributions = goal.contributions.filter(item => item.id !== contribution.id);
+                  persist();
+                  render();
+                  elements.savingsMessage.classList.remove("error");
+                  elements.savingsMessage.textContent = "Aporte excluído.";
+                });
+                row.append(date, amount, remove);
+              }
+              contributionsList.append(row);
             });
-          if (goal.contributions.length) card.append(contributions);
+          if (allContributions.length) card.append(contributionsList);
           elements.savingsGoals.append(card);
         }
       }
@@ -1331,17 +1431,35 @@
         event.preventDefault();
         const name = elements.savingsGoalName.value.trim();
         const target = Number(elements.savingsGoalTarget.value);
-        if (!name || !Number.isFinite(target) || target <= 0) {
+        const period = Number(elements.savingsGoalPeriod.value);
+        if (!name || !Number.isFinite(target) || target <= 0 || !Number.isInteger(period) || period < 6 || period > 12) {
           elements.savingsMessage.classList.add("error");
-          elements.savingsMessage.textContent = "Informe um nome e um objetivo total maior que zero.";
+          elements.savingsMessage.textContent = "Informe um nome, um objetivo válido e um prazo entre 6 e 12 meses.";
           return;
         }
-        state.savingsGoals.push({
+        const goal = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           name,
           target: Math.round(target * 100) / 100,
+          period,
           contributions: []
-        });
+        };
+        state.savingsGoals.push(goal);
+        if (!state.savingsLinkedGoalId) {
+          state.savingsLinkedGoalId = goal.id;
+          for (const entry of Object.values(state.entries)) {
+            if (
+              entry &&
+              !entry.savingsGoalId &&
+              Array.isArray(entry.allocations) &&
+              entry.allocations.some(allocation =>
+                allocation?.id === "poupancas" && Number(allocation.amount) > 0
+              )
+            ) {
+              entry.savingsGoalId = goal.id;
+            }
+          }
+        }
         persist();
         elements.savingsGoalForm.reset();
         render();
@@ -1372,6 +1490,12 @@
         render();
       });
 
+      elements.savingsLinkedGoal.addEventListener("change", () => {
+        state.savingsLinkedGoalId = elements.savingsLinkedGoal.value;
+        persist();
+        render();
+      });
+
       document.querySelector("#save-entry").addEventListener("click", () => {
         const income = Number(elements.income.value);
         const expense = Number(elements.expense.value);
@@ -1392,6 +1516,7 @@
           expense,
           allocated,
           remainder,
+          savingsGoalId: state.savingsLinkedGoalId || "",
           allocations: shares.map(item => ({
             id: item.category.id,
             name: item.category.name,
