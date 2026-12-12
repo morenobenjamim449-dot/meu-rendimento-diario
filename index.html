@@ -212,6 +212,21 @@
     .history-amount { text-align: right; font-size: 13px; font-weight: 700; }
     .history-allocated { margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
     .empty-state { padding: 28px 8px; color: var(--muted); text-align: center; font-size: 13px; }
+    .history-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+    .danger-button {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid #efb9b2;
+      border-radius: 9px;
+      background: #fff;
+      color: #b42318;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .danger-button:hover { background: #fff5f3; border-color: #d98e84; }
+    .danger-button:disabled { opacity: .45; cursor: not-allowed; }
+    .danger-button:disabled:hover { background: #fff; border-color: #efb9b2; }
 
     .settings { margin-top: 18px; }
     .settings summary {
@@ -367,6 +382,9 @@
           </div>
         </div>
         <div id="history-list" class="history-list"></div>
+        <div class="history-actions">
+          <button id="clear-history" class="danger-button" type="button" disabled>Limpar histórico</button>
+        </div>
       </section>
     </div>
   </main>
@@ -391,6 +409,7 @@
         list: document.querySelector("#obligation-list"),
         settings: document.querySelector("#settings-list"),
         history: document.querySelector("#history-list"),
+        clearHistory: document.querySelector("#clear-history"),
         saveMessage: document.querySelector("#save-message")
       };
 
@@ -549,6 +568,7 @@
       function renderHistory() {
         const entries = Object.entries(state.entries).sort(([a], [b]) => b.localeCompare(a));
         elements.history.replaceChildren();
+        elements.clearHistory.disabled = entries.length === 0;
         if (!entries.length) {
           const empty = document.createElement("div");
           empty.className = "empty-state";
@@ -641,6 +661,21 @@
         render();
         elements.saveMessage.classList.remove("error");
         elements.saveMessage.textContent = "Valores das obrigações atualizados.";
+      });
+
+      elements.clearHistory.addEventListener("click", () => {
+        if (!Object.keys(state.entries).length) return;
+        const confirmed = window.confirm(
+          "Limpar todo o histórico de rendimentos? Esta ação não poderá ser desfeita."
+        );
+        if (!confirmed) return;
+
+        state.entries = {};
+        persist();
+        elements.income.value = "";
+        render();
+        elements.saveMessage.classList.remove("error");
+        elements.saveMessage.textContent = "Histórico de rendimentos limpo.";
       });
     })();
   </script>
