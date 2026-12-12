@@ -119,6 +119,7 @@
     .summary-value { margin-top: 8px; font-size: 25px; font-weight: 750; letter-spacing: -.7px; }
     .summary-note { margin-top: 4px; color: var(--muted); font-size: 12px; }
     .summary-card.total .summary-value { color: var(--green); }
+    .summary-card.total .summary-value.negative { color: #b42318; }
     .summary-card.remaining .summary-value { color: #b42318; }
     .summary-card.remaining.complete .summary-value { color: var(--green); }
     .remaining-breakdown {
@@ -179,13 +180,21 @@
     .date-field input { padding: 0 10px; }
 
     .income-box {
-      margin-bottom: 20px;
+      margin: 0;
       padding: 15px;
       border: 1px solid #dcebe1;
       border-radius: 12px;
       background: #f7fbf8;
     }
 
+    .income-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .expense-box { border-color: #f0dfd6; background: #fffaf7; }
     .income-box label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 650; }
     .money-input { position: relative; }
     .money-input span { position: absolute; top: 50%; left: 12px; color: var(--muted); transform: translateY(-50%); }
@@ -332,6 +341,7 @@
       .panel { padding: 17px 14px; }
       .panel-heading { display: block; }
       .date-field { margin-top: 13px; }
+      .income-fields { grid-template-columns: 1fr; }
       .obligation-header, .obligation-row { grid-template-columns: minmax(86px, 1fr) 86px 86px; gap: 6px; }
       .settings-row, .settings-column-labels { grid-template-columns: minmax(82px, 1fr) 96px 92px; gap: 6px; }
       .obligation-row { font-size: 12px; }
@@ -376,6 +386,16 @@
         <div class="summary-value" id="income-total">—</div>
         <div class="summary-note">Renda informada para a data selecionada</div>
       </article>
+      <article class="summary-card">
+        <div class="summary-label">Recebido na semana</div>
+        <div class="summary-value" id="weekly-income-total">—</div>
+        <div class="summary-note" id="weekly-income-note">Total bruto antes das distribuições</div>
+      </article>
+      <article class="summary-card total">
+        <div class="summary-label">Caixa após gastos</div>
+        <div class="summary-value" id="cash-total">—</div>
+        <div class="summary-note">Disponível antes da distribuição do dia</div>
+      </article>
       <article class="summary-card remaining">
         <div class="summary-label" id="remaining-label">Falta na semana</div>
         <div class="summary-value" id="remaining-total">—</div>
@@ -397,11 +417,20 @@
           </label>
         </div>
 
-        <div class="income-box">
-          <label for="income">Quanto você recebeu neste dia?</label>
-          <div class="money-input">
-            <span id="currency-symbol">Kz</span>
-            <input id="income" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+        <div class="income-fields">
+          <div class="income-box">
+            <label for="income">Quanto você recebeu neste dia?</label>
+            <div class="money-input">
+              <span id="currency-symbol">Kz</span>
+              <input id="income" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+            </div>
+          </div>
+          <div class="income-box expense-box">
+            <label for="expenses">Gastos do dia</label>
+            <div class="money-input">
+              <span id="expense-currency-symbol">Kz</span>
+              <input id="expenses" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+            </div>
           </div>
         </div>
 
@@ -423,7 +452,7 @@
           <div id="settings-list"></div>
           <div class="settings-actions"><button id="save-settings" class="secondary-button" type="button">Salvar valores</button></div>
         </details>
-        <p class="footnote">Quando a renda for menor que a meta do dia, a prioridade é Carro (46%), Emergência (12%) e Poupanças (6%); o restante é dividido proporcionalmente entre as outras obrigações. Nenhuma obrigação recebe acima da própria meta diária. Se a renda superar todas as metas, o excedente fica sem destinação.</p>
+        <p class="footnote">Os gastos do dia são descontados do rendimento antes da distribuição. Quando o valor disponível for menor que a meta do dia, a prioridade é Carro (46%), Emergência (12%) e Poupanças (6%); o restante é dividido proporcionalmente entre as outras obrigações. Nenhuma obrigação recebe acima da própria meta diária. Se o valor disponível superar todas as metas, o excedente fica sem destinação.</p>
       </section>
 
       <section class="panel" aria-labelledby="history-title">
@@ -458,6 +487,7 @@
         currencySymbol: document.querySelector("#currency-symbol"),
         date: document.querySelector("#entry-date"),
         income: document.querySelector("#income"),
+        expenses: document.querySelector("#expenses"),
         list: document.querySelector("#obligation-list"),
         settings: document.querySelector("#settings-list"),
         history: document.querySelector("#history-list"),
@@ -561,6 +591,24 @@
           }
         }
         return new Map([...allocations].map(([id, cents]) => [id, cents / 100]));
+      }
+
+      function weeklyIncome(dates, previewDate, previewIncome) {
+        const startDate = dates[0];
+        const endDate = dates[dates.length - 1];
+        let totalCents = 0;
+        for (const [dateString, entry] of Object.entries(state.entries)) {
+          if (dateString >= startDate && dateString <= endDate && Number.isFinite(entry.income)) {
+            totalCents += Math.round(entry.income * 100);
+          }
+        }
+        if (previewDate >= startDate && previewDate <= endDate) {
+          totalCents += Math.round(previewIncome * 100) -
+            (Number.isFinite(state.entries[previewDate]?.income)
+              ? Math.round(state.entries[previewDate].income * 100)
+              : 0);
+        }
+        return totalCents / 100;
       }
 
       function weightedDistribution(totalCents, limitsCents, weights) {
@@ -673,11 +721,13 @@
 
       function render() {
         const dateString = elements.date.value;
-        const savedEntry = state.entries[dateString];
         const income = Math.max(0, Number(elements.income.value) || 0);
-        const { shares, totalTarget, allocated, remainder } = calculatedShares(income, dateString);
+        const expenses = Math.max(0, Number(elements.expenses.value) || 0);
+        const cash = income - expenses;
+        const { shares, totalTarget, allocated, remainder } = calculatedShares(cash, dateString);
         const dates = weekDates(dateString);
         const enteredByCategory = weeklyAllocations(dates, dateString, shares);
+        const receivedThisWeek = weeklyIncome(dates, dateString, income);
         const weeklyRows = state.categories.map(category => {
           const target = weeklyTarget(category);
           const entered = enteredByCategory.get(category.id) || 0;
@@ -704,8 +754,14 @@
         }).formatToParts(0).find(part => part.type === "currency")?.value || state.currency;
 
         elements.currencySymbol.textContent = currencySymbol;
+        document.querySelector("#expense-currency-symbol").textContent = currencySymbol;
         document.querySelector("#daily-total").textContent = money(totalTarget);
         document.querySelector("#income-total").textContent = money(income);
+        document.querySelector("#weekly-income-total").textContent = money(receivedThisWeek);
+        document.querySelector("#cash-total").textContent = money(cash);
+        document.querySelector("#cash-total").classList.toggle("negative", cash < 0);
+        document.querySelector("#weekly-income-note").textContent =
+          `${weekLabel} · segunda a domingo; zera na segunda-feira`;
         document.querySelector("#remaining-label").textContent = "Falta para completar a semana";
         document.querySelector("#remaining-total").textContent = money(weeklyMissing);
         document.querySelector(".summary-card.remaining").classList.toggle("complete", weeklyMissing === 0);
@@ -764,10 +820,7 @@
           elements.list.append(row);
         }
         renderHistory();
-        if (savedEntry) {
-          document.querySelector("#income-total").textContent = money(savedEntry.income);
-        }
-        return { income, shares, allocated, remainder };
+        return { income, expenses, cash, shares, allocated, remainder };
       }
 
       function renderHistory() {
@@ -791,11 +844,14 @@
           const details = document.createElement("div");
           details.innerHTML = '<div class="history-date"></div><div class="history-detail"></div>';
           details.querySelector(".history-date").textContent = dateLabel;
-          details.querySelector(".history-detail").textContent = `${entry.allocations.length} obrigações distribuídas`;
+          const expenses = Number.isFinite(entry.expenses) ? entry.expenses : 0;
+          details.querySelector(".history-detail").textContent =
+            `${entry.allocations.length} obrigações distribuídas · Gastos: ${money(expenses)}`;
           const amounts = document.createElement("div");
           amounts.innerHTML = '<div class="history-amount"></div><div class="history-allocated"></div>';
           amounts.querySelector(".history-amount").textContent = money(entry.income);
-          amounts.querySelector(".history-allocated").textContent = `Distribuído: ${money(entry.allocated)}`;
+          amounts.querySelector(".history-allocated").textContent =
+            `Caixa: ${money(entry.income - expenses)} · Distribuído: ${money(entry.allocated)}`;
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "history-delete";
@@ -809,7 +865,10 @@
             if (!confirmed) return;
             delete state.entries[dateString];
             persist();
-            if (elements.date.value === dateString) elements.income.value = "";
+            if (elements.date.value === dateString) {
+              elements.income.value = "";
+              elements.expenses.value = "";
+            }
             render();
             elements.saveMessage.classList.remove("error");
             elements.saveMessage.textContent = "Lançamento do dia excluído.";
@@ -824,6 +883,7 @@
       renderSettings();
       if (state.entries[elements.date.value]) {
         elements.income.value = state.entries[elements.date.value].income;
+        elements.expenses.value = state.entries[elements.date.value].expenses ?? "";
       }
       render();
 
@@ -832,8 +892,14 @@
         render();
       });
 
+      elements.expenses.addEventListener("input", () => {
+        elements.saveMessage.textContent = "";
+        render();
+      });
+
       elements.date.addEventListener("change", () => {
         elements.income.value = state.entries[elements.date.value]?.income ?? "";
+        elements.expenses.value = state.entries[elements.date.value]?.expenses ?? "";
         elements.saveMessage.textContent = "";
         render();
       });
@@ -846,14 +912,17 @@
 
       document.querySelector("#save-entry").addEventListener("click", () => {
         const income = Number(elements.income.value);
-        if (!Number.isFinite(income) || income < 0) {
-          elements.saveMessage.textContent = "Informe um rendimento válido.";
+        const expenses = Number(elements.expenses.value || 0);
+        if (!Number.isFinite(income) || income < 0 || !Number.isFinite(expenses) || expenses < 0) {
+          elements.saveMessage.textContent = "Informe valores válidos para rendimento e gastos.";
           elements.saveMessage.classList.add("error");
           return;
         }
-        const { shares, allocated, remainder } = calculatedShares(income, elements.date.value);
+        const { shares, allocated, remainder } =
+          calculatedShares(income - expenses, elements.date.value);
         state.entries[elements.date.value] = {
           income,
+          expenses,
           allocated,
           remainder,
           allocations: shares.map(item => ({
@@ -896,6 +965,7 @@
         state.entries = {};
         persist();
         elements.income.value = "";
+        elements.expenses.value = "";
         render();
         elements.saveMessage.classList.remove("error");
         elements.saveMessage.textContent = "Histórico de rendimentos limpo.";
