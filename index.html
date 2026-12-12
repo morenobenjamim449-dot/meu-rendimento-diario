@@ -129,7 +129,7 @@
     .remaining-header,
     .remaining-row {
       display: grid;
-      grid-template-columns: minmax(70px, 1fr) repeat(3, minmax(0, 68px));
+      grid-template-columns: minmax(70px, 1fr) 44px repeat(3, minmax(0, 68px));
       gap: 4px;
       align-items: center;
     }
@@ -148,6 +148,13 @@
       font-size: 10px;
     }
     .remaining-name { font-weight: 650; }
+    .remaining-percent {
+      color: var(--orange);
+      font-size: 10px;
+      font-weight: 750;
+      text-align: right;
+      white-space: nowrap;
+    }
     .remaining-meta,
     .remaining-entered,
     .remaining-value { text-align: right; white-space: nowrap; }
@@ -335,7 +342,7 @@
       .obligation-header, .obligation-row { grid-template-columns: minmax(86px, 1fr) 86px 86px; gap: 6px; }
       .settings-row, .settings-column-labels { grid-template-columns: minmax(82px, 1fr) 96px 92px; gap: 6px; }
       .obligation-row { font-size: 12px; }
-      .remaining-header, .remaining-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+      .remaining-header, .remaining-row { grid-template-columns: minmax(58px, 1fr) 34px repeat(3, minmax(0, 1fr)); gap: 2px; }
       .remaining-header { font-size: 8px; }
       .remaining-row { font-size: 9px; }
     }
@@ -423,7 +430,7 @@
           <div id="settings-list"></div>
           <div class="settings-actions"><button id="save-settings" class="secondary-button" type="button">Salvar valores</button></div>
         </details>
-        <p class="footnote">Quando a renda for menor que a meta do dia, a prioridade é Carro (46%), Emergência (12%) e Poupanças (6%); o restante é dividido proporcionalmente entre as outras obrigações. Nenhuma obrigação recebe acima da própria meta diária. Se a renda superar todas as metas, o excedente fica sem destinação.</p>
+        <p class="footnote">A distribuição fecha primeiro o restante semanal do Carro (46%), depois Emergência (12%), Poupanças (6%) e as demais obrigações da maior para a menor percentagem calculada. Por isso, quando o rendimento acabar antes, as obrigações menores podem receber zero. Nenhuma obrigação recebe acima da própria meta semanal ou diária. Se a renda superar todas as metas, o excedente fica sem destinação.</p>
       </section>
 
       <section class="panel" aria-labelledby="history-title">
@@ -563,50 +570,38 @@
         return new Map([...allocations].map(([id, cents]) => [id, cents / 100]));
       }
 
-      function weightedDistribution(totalCents, limitsCents, weights) {
-        const sharesCents = limitsCents.map(() => 0);
-        let remainingCents = totalCents;
-        let active = limitsCents
-          .map((limit, index) => index)
-          .filter(index => limitsCents[index] > 0 && weights[index] > 0);
+      function priorityPercentages() {
+        const priority = { carro: 46, emergencia: 12, poupancas: 6 };
+        const remainingPercentage = 100 -
+          Object.values(priority).reduce((sum, percentage) => sum + percentage, 0);
+        const otherCategories = state.categories.filter(category => !priority[category.id]);
+        const otherTargetTotal = otherCategories.reduce(
+          (sum, category) => sum + weeklyTarget(category) * 100,
+          0
+        );
+        return new Map(state.categories.map(category => {
+          if (priority[category.id]) return [category.id, priority[category.id]];
+          const percentage = otherTargetTotal > 0
+            ? remainingPercentage * weeklyTarget(category) * 100 / otherTargetTotal
+            : 0;
+          return [category.id, percentage];
+        }));
+      }
 
-        while (remainingCents > 0 && active.length) {
-          const totalWeight = active.reduce((sum, index) => sum + weights[index], 0);
-          const proposed = new Map();
-          let distributedCents = 0;
-          for (const index of active) {
-            const exactShare = remainingCents * weights[index] / totalWeight;
-            const wholeShare = Math.floor(exactShare);
-            proposed.set(index, { cents: wholeShare, remainder: exactShare - wholeShare });
-            distributedCents += wholeShare;
-          }
-          const priority = [...active].sort(
-            (a, b) => proposed.get(b).remainder - proposed.get(a).remainder
-          );
-          for (let index = 0; index < remainingCents - distributedCents; index++) {
-            proposed.get(priority[index]).cents += 1;
-          }
-
-          const capped = active.filter(
-            index => proposed.get(index).cents > limitsCents[index] - sharesCents[index]
-          );
-          if (capped.length) {
-            for (const index of capped) {
-              const capacity = limitsCents[index] - sharesCents[index];
-              sharesCents[index] += capacity;
-              remainingCents -= capacity;
+      function savedAllocationsForWeek(dates, previewDate) {
+        const startDate = dates[0];
+        const endDate = dates[dates.length - 1];
+        const allocations = new Map(state.categories.map(category => [category.id, 0]));
+        for (const [dateString, entry] of Object.entries(state.entries)) {
+          if (dateString === previewDate) continue;
+          if (dateString < startDate || dateString > endDate || !Array.isArray(entry.allocations)) continue;
+          for (const allocation of entry.allocations) {
+            if (allocations.has(allocation.id) && Number.isFinite(allocation.amount)) {
+              allocations.set(allocation.id, allocations.get(allocation.id) + Math.round(allocation.amount * 100));
             }
-            active = active.filter(index => !capped.includes(index));
-            continue;
           }
-
-          for (const index of active) {
-            sharesCents[index] += proposed.get(index).cents;
-          }
-          remainingCents = 0;
         }
-
-        return sharesCents;
+        return allocations;
       }
 
       function calculatedShares(income, dateString) {
@@ -616,29 +611,36 @@
         }));
         const totalTargetCents = targets.reduce((sum, item) => sum + item.targetCents, 0);
         const incomeCents = Math.max(0, Math.round(income * 100));
-        let sharesCents;
-        if (totalTargetCents === 0 || incomeCents >= totalTargetCents) {
-          sharesCents = targets.map(item => item.targetCents);
-        } else {
-          const priorityPercentages = { carro: 46, emergencia: 12, poupancas: 6 };
-          const remainingPercentage = 100 - Object.values(priorityPercentages).reduce((sum, value) => sum + value, 0);
-          const otherTargetTotal = targets.reduce(
-            (sum, item) => sum + (priorityPercentages[item.category.id] ? 0 : weeklyTarget(item.category)),
-            0
+        const percentages = priorityPercentages();
+        const dates = weekDates(dateString);
+        const saved = savedAllocationsForWeek(dates, dateString);
+        const rankedTargets = targets
+          .map(item => ({
+            ...item,
+            percentage: percentages.get(item.category.id) || 0,
+            weeklyMissingCents: Math.max(
+              0,
+              Math.round(weeklyTarget(item.category) * 100) - (saved.get(item.category.id) || 0)
+            )
+          }))
+          .sort((a, b) =>
+            b.percentage - a.percentage ||
+            b.weeklyMissingCents - a.weeklyMissingCents ||
+            a.category.name.localeCompare(b.category.name, "pt-BR")
           );
-          const weights = targets.map(item => {
-            const priorityPercentage = priorityPercentages[item.category.id];
-            if (priorityPercentage) return priorityPercentage;
-            return otherTargetTotal > 0
-              ? remainingPercentage * weeklyTarget(item.category) / otherTargetTotal
-              : 0;
-          });
-          sharesCents = weightedDistribution(
-            incomeCents,
-            targets.map(item => item.targetCents),
-            weights
-          );
+
+        const sharesCents = targets.map(() => 0);
+        let remainingIncomeCents = incomeCents;
+        for (const ranked of rankedTargets) {
+          if (remainingIncomeCents <= 0) break;
+          const limitCents = Math.min(ranked.targetCents, ranked.weeklyMissingCents);
+          if (limitCents <= 0) continue;
+          const index = targets.findIndex(item => item.category.id === ranked.category.id);
+          const shareCents = Math.min(limitCents, remainingIncomeCents);
+          sharesCents[index] = shareCents;
+          remainingIncomeCents -= shareCents;
         }
+
         const shares = targets.map((item, index) => ({
           category: item.category,
           target: item.targetCents / 100,
@@ -687,9 +689,14 @@
             target,
             entered,
             difference,
-            missing: Math.max(0, -difference)
+            missing: Math.max(0, -difference),
+            percentage: priorityPercentages().get(category.id) || 0
           };
-        });
+        }).sort((a, b) =>
+          b.percentage - a.percentage ||
+          b.target - a.target ||
+          a.category.name.localeCompare(b.category.name, "pt-BR")
+        );
         const weeklyMissing = weeklyRows.reduce(
           (sum, item) => sum + Math.round(item.missing * 100),
           0
@@ -715,7 +722,7 @@
         remainingBreakdown.replaceChildren();
         const header = document.createElement("div");
         header.className = "remaining-header";
-        header.innerHTML = "<span>Obrigação</span><span>Meta semana</span><span>Já distribuído</span><span>Falta / excedente</span>";
+        header.innerHTML = "<span>Obrigação</span><span>%</span><span>Meta semana</span><span>Já distribuído</span><span>Falta / excedente</span>";
         remainingBreakdown.append(header);
         for (const item of weeklyRows) {
           const row = document.createElement("div");
@@ -723,6 +730,10 @@
           const name = document.createElement("div");
           name.className = "remaining-name";
           name.textContent = item.category.name;
+          const percentage = document.createElement("div");
+          percentage.className = "remaining-percent";
+          percentage.textContent =
+            `${item.percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
           const meta = document.createElement("div");
           meta.className = "remaining-meta";
           meta.textContent = money(item.target);
@@ -739,21 +750,26 @@
               ? `Excedente de ${money(difference)}`
               : `Falta ${money(item.missing)}`
           );
-          row.append(name, meta, entered, remaining);
+          row.append(name, percentage, meta, entered, remaining);
           remainingBreakdown.append(row);
         }
         document.querySelector("#daily-total-note").textContent =
           `Metas calculadas para ${new Date(`${dateString}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`;
 
         elements.list.replaceChildren();
-        for (const item of shares) {
+        const rankedDailyShares = [...shares].sort((a, b) => {
+          const percentages = priorityPercentages();
+          return (percentages.get(b.category.id) || 0) - (percentages.get(a.category.id) || 0);
+        });
+        for (const item of rankedDailyShares) {
           const row = document.createElement("div");
           row.className = "obligation-row";
           const category = document.createElement("div");
           category.innerHTML = '<div class="obligation-name"></div><div class="obligation-target"></div>';
           category.querySelector(".obligation-name").textContent = item.category.name;
+          const percentage = priorityPercentages().get(item.category.id) || 0;
           category.querySelector(".obligation-target").textContent =
-            `${money(item.category.amount)} ${periods[item.category.period].toLowerCase()}`;
+            `${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% · ${money(item.category.amount)} ${periods[item.category.period].toLowerCase()}`;
           const target = document.createElement("div");
           target.className = "obligation-daily";
           target.textContent = money(item.target);
