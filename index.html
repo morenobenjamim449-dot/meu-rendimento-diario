@@ -693,7 +693,7 @@
             percentage: priorityPercentages().get(category.id) || 0
           };
         }).sort((a, b) =>
-          b.percentage - a.percentage ||
+          b.entered - a.entered ||
           b.target - a.target ||
           a.category.name.localeCompare(b.category.name, "pt-BR")
         );
@@ -757,10 +757,11 @@
           `Metas calculadas para ${new Date(`${dateString}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`;
 
         elements.list.replaceChildren();
-        const rankedDailyShares = [...shares].sort((a, b) => {
-          const percentages = priorityPercentages();
-          return (percentages.get(b.category.id) || 0) - (percentages.get(a.category.id) || 0);
-        });
+        const rankedDailyShares = [...shares].sort((a, b) =>
+          b.share - a.share ||
+          b.target - a.target ||
+          a.category.name.localeCompare(b.category.name, "pt-BR")
+        );
         for (const item of rankedDailyShares) {
           const row = document.createElement("div");
           row.className = "obligation-row";
