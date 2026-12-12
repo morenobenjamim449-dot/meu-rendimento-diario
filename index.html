@@ -234,7 +234,7 @@
     .history-list { display: grid; }
     .history-row {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: 1fr auto auto;
       gap: 12px;
       align-items: center;
       min-height: 60px;
@@ -244,6 +244,18 @@
     .history-detail { margin-top: 3px; color: var(--muted); font-size: 11px; }
     .history-amount { text-align: right; font-size: 13px; font-weight: 700; }
     .history-allocated { margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
+    .history-delete {
+      width: 34px;
+      height: 34px;
+      border: 1px solid #efb9b2;
+      border-radius: 9px;
+      background: #fff;
+      color: #b42318;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .history-delete:hover { background: #fff5f3; border-color: #d98e84; }
     .empty-state { padding: 28px 8px; color: var(--muted); text-align: center; font-size: 13px; }
     .history-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
     .danger-button {
@@ -421,7 +433,7 @@
         </div>
         <div id="history-list" class="history-list"></div>
         <div class="history-actions">
-          <button id="clear-history" class="danger-button" type="button" disabled>Limpar histórico</button>
+          <button id="clear-history" class="danger-button" type="button" disabled>Limpar todo o histórico</button>
         </div>
       </section>
     </div>
@@ -523,15 +535,26 @@
         return amountCents / 100;
       }
 
-      function weeklyAllocations(dates) {
+      function weeklyAllocations(dates, previewDate, previewShares) {
         const startDate = dates[0];
         const endDate = dates[dates.length - 1];
         const allocations = new Map(state.categories.map(category => [category.id, 0]));
         for (const [dateString, entry] of Object.entries(state.entries)) {
+          if (dateString === previewDate) continue;
           if (dateString < startDate || dateString > endDate || !Array.isArray(entry.allocations)) continue;
           for (const allocation of entry.allocations) {
             if (allocations.has(allocation.id) && Number.isFinite(allocation.amount)) {
               allocations.set(allocation.id, allocations.get(allocation.id) + Math.round(allocation.amount * 100));
+            }
+          }
+        }
+        if (previewDate >= startDate && previewDate <= endDate) {
+          for (const item of previewShares) {
+            if (allocations.has(item.category.id)) {
+              allocations.set(
+                item.category.id,
+                allocations.get(item.category.id) + Math.round(item.share * 100)
+              );
             }
           }
         }
@@ -597,7 +620,7 @@
         const income = Math.max(0, Number(elements.income.value) || 0);
         const { shares, totalTarget, allocated, remainder } = calculatedShares(income, dateString);
         const dates = weekDates(dateString);
-        const enteredByCategory = weeklyAllocations(dates);
+        const enteredByCategory = weeklyAllocations(dates, dateString, shares);
         const weeklyRows = state.categories.map(category => {
           const target = weeklyTarget(category);
           const entered = enteredByCategory.get(category.id) || 0;
@@ -627,7 +650,7 @@
         remainingBreakdown.replaceChildren();
         const header = document.createElement("div");
         header.className = "remaining-header";
-        header.innerHTML = "<span>Obrigação</span><span>Meta semana</span><span>Já entrou</span><span>Falta</span>";
+        header.innerHTML = "<span>Obrigação</span><span>Meta semana</span><span>Já distribuído</span><span>Falta</span>";
         remainingBreakdown.append(header);
         for (const item of weeklyRows) {
           const row = document.createElement("div");
@@ -701,7 +724,25 @@
           amounts.innerHTML = '<div class="history-amount"></div><div class="history-allocated"></div>';
           amounts.querySelector(".history-amount").textContent = money(entry.income);
           amounts.querySelector(".history-allocated").textContent = `Distribuído: ${money(entry.allocated)}`;
-          row.append(details, amounts);
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "history-delete";
+          remove.textContent = "×";
+          remove.title = `Excluir lançamento de ${dateLabel}`;
+          remove.setAttribute("aria-label", `Excluir lançamento de ${dateLabel}`);
+          remove.addEventListener("click", () => {
+            const confirmed = window.confirm(
+              `Excluir apenas o lançamento de ${dateLabel}? Esta ação não poderá ser desfeita.`
+            );
+            if (!confirmed) return;
+            delete state.entries[dateString];
+            persist();
+            if (elements.date.value === dateString) elements.income.value = "";
+            render();
+            elements.saveMessage.classList.remove("error");
+            elements.saveMessage.textContent = "Lançamento do dia excluído.";
+          });
+          row.append(details, amounts, remove);
           elements.history.append(row);
         }
       }
