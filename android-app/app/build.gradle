@@ -1,0 +1,48 @@
+plugins {
+    id "com.android.application"
+}
+
+def signingEnvironment = [
+    "ANDROID_KEYSTORE_PATH": System.getenv("ANDROID_KEYSTORE_PATH"),
+    "ANDROID_STORE_PASSWORD": System.getenv("ANDROID_STORE_PASSWORD"),
+    "ANDROID_KEY_ALIAS": System.getenv("ANDROID_KEY_ALIAS"),
+    "ANDROID_KEY_PASSWORD": System.getenv("ANDROID_KEY_PASSWORD")
+]
+def missingSigningValues = signingEnvironment.findAll { key, value -> !value }.keySet()
+if (!missingSigningValues.isEmpty()) {
+    throw new GradleException("Missing Android signing environment values: ${missingSigningValues.join(', ')}")
+}
+
+android {
+    namespace "com.papawemba.meta"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.papawemba.meta"
+        minSdk 23
+        targetSdk 34
+        versionCode 3
+        versionName "1.2.0"
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(signingEnvironment["ANDROID_KEYSTORE_PATH"])
+            storePassword signingEnvironment["ANDROID_STORE_PASSWORD"]
+            keyAlias signingEnvironment["ANDROID_KEY_ALIAS"]
+            keyPassword signingEnvironment["ANDROID_KEY_PASSWORD"]
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
