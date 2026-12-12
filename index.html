@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <link rel="icon" href="data:,">
+  <title>Meu Rendimento — Controle diário</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17231e;
+      --muted: #718078;
+      --line: #e6ebe7;
+      --paper: #fff;
+      --canvas: #f5f7f4;
+      --green: #176b4a;
+      --green-soft: #e8f4ed;
+      --orange: #a45b25;
+      --shadow: 0 12px 32px rgb(26 47 36 / 6%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    button, input, select { font: inherit; }
+
+    .wrap {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 38px 0 64px;
+    }
+
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border-radius: 14px;
+      background: var(--green);
+      color: white;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .brand-name { font-size: 16px; font-weight: 750; letter-spacing: -.3px; }
+    .brand-subtitle { margin-top: 2px; color: var(--muted); font-size: 12px; }
+
+    .currency-control {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    select, input {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: white;
+      color: var(--ink);
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: #69a98a;
+      box-shadow: 0 0 0 3px rgb(23 107 74 / 10%);
+    }
+
+    .currency-control select { min-height: 36px; padding: 0 10px; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(27px, 4vw, 36px);
+      letter-spacing: -1.5px;
+      line-height: 1.12;
+    }
+
+    .intro { margin: 9px 0 26px; color: var(--muted); }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .summary-card, .panel {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .summary-card { padding: 18px 20px; }
+    .summary-label { color: var(--muted); font-size: 13px; }
+    .summary-value { margin-top: 8px; font-size: 25px; font-weight: 750; letter-spacing: -.7px; }
+    .summary-note { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .summary-card.total .summary-value { color: var(--green); }
+    .summary-card.remaining .summary-value { color: var(--orange); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(350px, .92fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel { padding: 22px; }
+    .panel-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 19px;
+    }
+
+    h2 { margin: 0; font-size: 17px; letter-spacing: -.35px; }
+    .panel-description { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+    .date-field { display: grid; gap: 6px; min-width: 150px; color: var(--muted); font-size: 12px; }
+    .date-field input { padding: 0 10px; }
+
+    .income-box {
+      margin-bottom: 20px;
+      padding: 15px;
+      border: 1px solid #dcebe1;
+      border-radius: 12px;
+      background: #f7fbf8;
+    }
+
+    .income-box label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 650; }
+    .money-input { position: relative; }
+    .money-input span { position: absolute; top: 50%; left: 12px; color: var(--muted); transform: translateY(-50%); }
+    .money-input input { width: 100%; padding: 0 12px 0 38px; font-size: 18px; font-weight: 650; }
+
+    .obligation-header, .obligation-row {
+      display: grid;
+      grid-template-columns: minmax(100px, 1fr) 100px 100px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .obligation-header {
+      padding: 0 0 9px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: .45px;
+    }
+
+    .obligation-row {
+      min-height: 60px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    .obligation-name { font-weight: 650; }
+    .obligation-target { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .obligation-daily, .obligation-share { text-align: right; white-space: nowrap; }
+    .obligation-share { color: var(--green); font-weight: 700; }
+
+    .button-row { display: flex; align-items: center; gap: 12px; margin-top: 19px; }
+    .primary-button {
+      min-height: 44px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--green);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary-button:hover { background: #10583c; }
+    .save-message { color: var(--green); font-size: 12px; }
+    .save-message.error { color: #b42318; }
+
+    .history-list { display: grid; }
+    .history-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      min-height: 60px;
+      border-top: 1px solid var(--line);
+    }
+    .history-date { font-size: 13px; font-weight: 650; }
+    .history-detail { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .history-amount { text-align: right; font-size: 13px; font-weight: 700; }
+    .history-allocated { margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
+    .empty-state { padding: 28px 8px; color: var(--muted); text-align: center; font-size: 13px; }
+
+    .settings { margin-top: 18px; }
+    .settings summary {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      list-style-position: outside;
+    }
+    .settings-intro { margin: 10px 0 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .settings-row {
+      display: grid;
+      grid-template-columns: minmax(100px, 1fr) 120px 112px;
+      gap: 9px;
+      align-items: center;
+      padding: 7px 0;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .settings-row input, .settings-row select { width: 100%; min-height: 36px; padding: 0 8px; font-size: 12px; }
+    .settings-row label { font-weight: 600; }
+    .settings-column-labels {
+      display: grid;
+      grid-template-columns: minmax(100px, 1fr) 120px 112px;
+      gap: 9px;
+      margin-bottom: 3px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .settings-column-labels span:nth-child(n+2) { text-align: center; }
+    .settings-actions { margin-top: 13px; }
+    .secondary-button {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: white;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .footnote { margin: 17px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 580px) {
+      .wrap { width: min(100% - 24px, 520px); padding-top: 22px; }
+      .topline { margin-bottom: 25px; }
+      .summary-grid { grid-template-columns: 1fr; gap: 9px; }
+      .summary-card { padding: 14px 16px; }
+      .summary-value { margin-top: 4px; font-size: 21px; }
+      .panel { padding: 17px 14px; }
+      .panel-heading { display: block; }
+      .date-field { margin-top: 13px; }
+      .obligation-header, .obligation-row { grid-template-columns: minmax(86px, 1fr) 86px 86px; gap: 6px; }
+      .settings-row, .settings-column-labels { grid-template-columns: minmax(82px, 1fr) 96px 92px; gap: 6px; }
+      .obligation-row { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topline">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">↗</div>
+        <div>
+          <div class="brand-name">Meu Rendimento</div>
+          <div class="brand-subtitle">Organização financeira diária</div>
+        </div>
+      </div>
+      <label class="currency-control" for="currency">
+        Moeda
+        <select id="currency" aria-label="Moeda">
+          <option value="BRL">R$ BRL</option>
+          <option value="USD">$ USD</option>
+          <option value="EUR">€ EUR</option>
+        </select>
+      </label>
+    </header>
+
+    <h1>Seu dinheiro, bem distribuído.</h1>
+    <p class="intro">Registre o que entrou hoje e acompanhe a divisão automática das suas obrigações.</p>
+
+    <section class="summary-grid" aria-label="Resumo diário">
+      <article class="summary-card total">
+        <div class="summary-label">Meta para este dia</div>
+        <div class="summary-value" id="daily-total">—</div>
+        <div class="summary-note" id="daily-total-note">Soma das reservas e despesas diárias</div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-label">Rendimento registrado</div>
+        <div class="summary-value" id="income-total">—</div>
+        <div class="summary-note">Renda informada para a data selecionada</div>
+      </article>
+      <article class="summary-card remaining">
+        <div class="summary-label" id="remaining-label">Falta para a meta</div>
+        <div class="summary-value" id="remaining-total">—</div>
+        <div class="summary-note" id="remaining-note">Valor ainda não coberto</div>
+      </article>
+    </section>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="daily-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="daily-title">Distribuição do dia</h2>
+            <p class="panel-description">As metas semanais são divididas por 7; as mensais, pelos dias do mês selecionado.</p>
+          </div>
+          <label class="date-field" for="entry-date">
+            Data do lançamento
+            <input id="entry-date" type="date">
+          </label>
+        </div>
+
+        <div class="income-box">
+          <label for="income">Quanto você recebeu neste dia?</label>
+          <div class="money-input">
+            <span id="currency-symbol">R$</span>
+            <input id="income" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+          </div>
+        </div>
+
+        <div class="obligation-header" aria-hidden="true">
+          <span>Obrigação</span><span style="text-align:right">Meta diária</span><span style="text-align:right">Distribuir</span>
+        </div>
+        <div id="obligation-list" class="obligation-list"></div>
+        <div class="button-row">
+          <button id="save-entry" class="primary-button" type="button">Salvar lançamento</button>
+          <span id="save-message" class="save-message" role="status" aria-live="polite"></span>
+        </div>
+
+        <details class="settings">
+          <summary>Editar valores das obrigações</summary>
+          <p class="settings-intro">Ajuste os valores e a frequência de cada compromisso. As mudanças são salvas neste navegador.</p>
+          <div class="settings-column-labels" aria-hidden="true">
+            <span>Obrigação</span><span>Valor</span><span>Frequência</span>
+          </div>
+          <div id="settings-list"></div>
+          <div class="settings-actions"><button id="save-settings" class="secondary-button" type="button">Salvar valores</button></div>
+        </details>
+        <p class="footnote">Se a renda for menor que a meta do dia, o valor disponível é dividido proporcionalmente entre todas as obrigações. Se for maior, as metas são preenchidas e o excedente fica sem destinação.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="history-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="history-title">Histórico de rendimentos</h2>
+            <p class="panel-description">Seus lançamentos ficam salvos localmente neste navegador.</p>
+          </div>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "meu-rendimento-v1";
+      const defaultCategories = [
+        { id: "carro", name: "Carro", amount: 180000, period: "weekly" },
+        { id: "casa", name: "Casa", amount: 120000, period: "monthly" },
+        { id: "emergencia", name: "Emergência", amount: 50000, period: "weekly" },
+        { id: "poupancas", name: "Poupanças", amount: 100000, period: "monthly" },
+        { id: "operacional", name: "Operacional", amount: 14000, period: "daily" },
+        { id: "outros", name: "Outros", amount: 2000, period: "daily" }
+      ];
+      const periods = { daily: "Diário", weekly: "Semanal", monthly: "Mensal" };
+      const elements = {
+        currency: document.querySelector("#currency"),
+        currencySymbol: document.querySelector("#currency-symbol"),
+        date: document.querySelector("#entry-date"),
+        income: document.querySelector("#income"),
+        list: document.querySelector("#obligation-list"),
+        settings: document.querySelector("#settings-list"),
+        history: document.querySelector("#history-list"),
+        saveMessage: document.querySelector("#save-message")
+      };
+
+      let state = loadState();
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+          return {
+            categories: Array.isArray(saved.categories) ? saved.categories : defaultCategories,
+            entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
+            currency: ["BRL", "USD", "EUR"].includes(saved.currency) ? saved.currency : "BRL"
+          };
+        } catch (error) {
+          console.error("Não foi possível carregar os dados salvos.", error);
+          return { categories: defaultCategories, entries: {}, currency: "BRL" };
+        }
+      }
+
+      function persist() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function localDateString(date = new Date()) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      }
+
+      function money(value) {
+        return new Intl.NumberFormat("pt-BR", {
+          style: "currency",
+          currency: state.currency,
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }).format(Number.isFinite(value) ? value : 0);
+      }
+
+      function dailyTarget(category, dateString) {
+        const date = new Date(`${dateString}T12:00:00`);
+        const amountCents = Math.round(category.amount * 100);
+        if (category.period === "weekly") {
+          const dayOfWeek = (date.getDay() + 6) % 7;
+          const baseCents = Math.floor(amountCents / 7);
+          const remainderCents = amountCents % 7;
+          return (baseCents + (dayOfWeek < remainderCents ? 1 : 0)) / 100;
+        }
+        if (category.period === "monthly") {
+          const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+          const baseCents = Math.floor(amountCents / daysInMonth);
+          const remainderCents = amountCents % daysInMonth;
+          return (baseCents + (date.getDate() <= remainderCents ? 1 : 0)) / 100;
+        }
+        return amountCents / 100;
+      }
+
+      function calculatedShares(income, dateString) {
+        const targets = state.categories.map(category => ({
+          category,
+          targetCents: Math.round(dailyTarget(category, dateString) * 100)
+        }));
+        const totalTargetCents = targets.reduce((sum, item) => sum + item.targetCents, 0);
+        const incomeCents = Math.max(0, Math.round(income * 100));
+        let sharesCents;
+        if (totalTargetCents === 0 || incomeCents >= totalTargetCents) {
+          sharesCents = targets.map(item => item.targetCents);
+        } else {
+          sharesCents = targets.map(item => Math.floor(item.targetCents * incomeCents / totalTargetCents));
+          let centsToDistribute = incomeCents - sharesCents.reduce((sum, value) => sum + value, 0);
+          const priority = targets.map((item, index) => ({
+            index,
+            remainder: item.targetCents * incomeCents % totalTargetCents
+          })).sort((a, b) => b.remainder - a.remainder);
+          for (let index = 0; index < centsToDistribute; index++) {
+            sharesCents[priority[index].index] += 1;
+          }
+        }
+        const shares = targets.map((item, index) => ({
+          category: item.category,
+          target: item.targetCents / 100,
+          share: sharesCents[index] / 100
+        }));
+        const allocatedCents = sharesCents.reduce((sum, value) => sum + value, 0);
+        return {
+          shares,
+          totalTarget: totalTargetCents / 100,
+          allocated: allocatedCents / 100,
+          remainder: Math.max(0, incomeCents - allocatedCents) / 100
+        };
+      }
+
+      function renderSettings() {
+        elements.settings.replaceChildren();
+        for (const category of state.categories) {
+          const row = document.createElement("div");
+          row.className = "settings-row";
+          row.innerHTML = `
+            <label for="amount-${category.id}"></label>
+            <input id="amount-${category.id}" type="number" min="0" step="0.01" inputmode="decimal">
+            <select id="period-${category.id}" aria-label="Frequência"></select>`;
+          row.querySelector("label").textContent = category.name;
+          row.querySelector("input").value = category.amount;
+          row.querySelector("select").innerHTML = Object.entries(periods)
+            .map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
+          row.querySelector("select").value = category.period;
+          elements.settings.append(row);
+        }
+      }
+
+      function render() {
+        const dateString = elements.date.value;
+        const savedEntry = state.entries[dateString];
+        const income = Math.max(0, Number(elements.income.value) || 0);
+        const { shares, totalTarget, allocated, remainder } = calculatedShares(income, dateString);
+        const currencySymbol = new Intl.NumberFormat("pt-BR", {
+          style: "currency", currency: state.currency
+        }).formatToParts(0).find(part => part.type === "currency")?.value || state.currency;
+
+        elements.currencySymbol.textContent = currencySymbol;
+        document.querySelector("#daily-total").textContent = money(totalTarget);
+        document.querySelector("#income-total").textContent = money(income);
+        document.querySelector("#remaining-label").textContent = income < totalTarget ? "Falta para a meta" : "Excedente do dia";
+        document.querySelector("#remaining-total").textContent = money(income < totalTarget ? totalTarget - income : remainder);
+        document.querySelector("#remaining-note").textContent = income < totalTarget
+          ? "Valor ainda não coberto"
+          : "Renda que não foi destinada às obrigações";
+        document.querySelector("#daily-total-note").textContent =
+          `Metas calculadas para ${new Date(`${dateString}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`;
+
+        elements.list.replaceChildren();
+        for (const item of shares) {
+          const row = document.createElement("div");
+          row.className = "obligation-row";
+          const category = document.createElement("div");
+          category.innerHTML = '<div class="obligation-name"></div><div class="obligation-target"></div>';
+          category.querySelector(".obligation-name").textContent = item.category.name;
+          category.querySelector(".obligation-target").textContent =
+            `${money(item.category.amount)} ${periods[item.category.period].toLowerCase()}`;
+          const target = document.createElement("div");
+          target.className = "obligation-daily";
+          target.textContent = money(item.target);
+          const share = document.createElement("div");
+          share.className = "obligation-share";
+          share.textContent = money(item.share);
+          row.append(category, target, share);
+          elements.list.append(row);
+        }
+        renderHistory();
+        if (savedEntry) {
+          document.querySelector("#income-total").textContent = money(savedEntry.income);
+        }
+        return { income, shares, allocated, remainder };
+      }
+
+      function renderHistory() {
+        const entries = Object.entries(state.entries).sort(([a], [b]) => b.localeCompare(a));
+        elements.history.replaceChildren();
+        if (!entries.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "Seus lançamentos aparecerão aqui depois que você salvar o primeiro dia.";
+          elements.history.append(empty);
+          return;
+        }
+        for (const [dateString, entry] of entries) {
+          const row = document.createElement("div");
+          row.className = "history-row";
+          const date = new Date(`${dateString}T12:00:00`);
+          const dateLabel = date.toLocaleDateString("pt-BR", {
+            weekday: "short", day: "2-digit", month: "short", year: "numeric"
+          });
+          const details = document.createElement("div");
+          details.innerHTML = '<div class="history-date"></div><div class="history-detail"></div>';
+          details.querySelector(".history-date").textContent = dateLabel;
+          details.querySelector(".history-detail").textContent = `${entry.allocations.length} obrigações distribuídas`;
+          const amounts = document.createElement("div");
+          amounts.innerHTML = '<div class="history-amount"></div><div class="history-allocated"></div>';
+          amounts.querySelector(".history-amount").textContent = money(entry.income);
+          amounts.querySelector(".history-allocated").textContent = `Distribuído: ${money(entry.allocated)}`;
+          row.append(details, amounts);
+          elements.history.append(row);
+        }
+      }
+
+      elements.date.value = localDateString();
+      elements.currency.value = state.currency;
+      renderSettings();
+      if (state.entries[elements.date.value]) {
+        elements.income.value = state.entries[elements.date.value].income;
+      }
+      render();
+
+      elements.income.addEventListener("input", () => {
+        elements.saveMessage.textContent = "";
+        render();
+      });
+
+      elements.date.addEventListener("change", () => {
+        elements.income.value = state.entries[elements.date.value]?.income ?? "";
+        elements.saveMessage.textContent = "";
+        render();
+      });
+
+      elements.currency.addEventListener("change", () => {
+        state.currency = elements.currency.value;
+        persist();
+        render();
+      });
+
+      document.querySelector("#save-entry").addEventListener("click", () => {
+        const income = Number(elements.income.value);
+        if (!Number.isFinite(income) || income < 0) {
+          elements.saveMessage.textContent = "Informe um rendimento válido.";
+          elements.saveMessage.classList.add("error");
+          return;
+        }
+        const { shares, allocated, remainder } = calculatedShares(income, elements.date.value);
+        state.entries[elements.date.value] = {
+          income,
+          allocated,
+          remainder,
+          allocations: shares.map(item => ({
+            id: item.category.id,
+            name: item.category.name,
+            amount: item.share
+          }))
+        };
+        persist();
+        render();
+        elements.saveMessage.classList.remove("error");
+        elements.saveMessage.textContent = "Lançamento salvo.";
+      });
+
+      document.querySelector("#save-settings").addEventListener("click", () => {
+        for (const category of state.categories) {
+          const amount = Number(document.querySelector(`#amount-${category.id}`).value);
+          const period = document.querySelector(`#period-${category.id}`).value;
+          if (!Number.isFinite(amount) || amount < 0 || !periods[period]) {
+            elements.saveMessage.textContent = "Confira os valores e frequências informados.";
+            elements.saveMessage.classList.add("error");
+            return;
+          }
+          category.amount = amount;
+          category.period = period;
+        }
+        persist();
+        render();
+        elements.saveMessage.classList.remove("error");
+        elements.saveMessage.textContent = "Valores das obrigações atualizados.";
+      });
+    })();
+  </script>
+</body>
+</html>
