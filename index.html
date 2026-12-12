@@ -207,6 +207,23 @@
       background: #f7fbf8;
     }
 
+    .daily-input-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .income-box.expense-box {
+      margin-bottom: 0;
+      border-color: #efdeda;
+      background: #fffaf8;
+    }
+
+    .income-box {
+      margin-bottom: 0;
+    }
+
     .income-box label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 650; }
     .money-input { position: relative; }
     .money-input span { position: absolute; top: 50%; left: 12px; color: var(--muted); transform: translateY(-50%); }
@@ -255,6 +272,43 @@
     .save-message.error { color: #b42318; }
 
     .history-list { display: grid; }
+    .monthly-totals {
+      margin-bottom: 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .monthly-heading {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      padding: 12px 13px;
+      background: #f7faf8;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: .35px;
+    }
+    .monthly-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      min-height: 46px;
+      padding: 8px 13px;
+      border-bottom: 1px solid var(--line);
+    }
+    .monthly-row:last-child { border-bottom: 0; }
+    .monthly-name { font-size: 13px; font-weight: 650; }
+    .monthly-value { color: var(--green); font-size: 13px; font-weight: 750; text-align: right; }
+    .monthly-empty {
+      padding: 16px 13px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+    }
     .history-row {
       display: grid;
       grid-template-columns: 1fr auto auto;
@@ -348,6 +402,7 @@
       .wrap { width: min(100% - 24px, 520px); padding-top: 22px; }
       .topline { margin-bottom: 25px; }
       .summary-grid { grid-template-columns: 1fr; gap: 9px; }
+      .daily-input-grid { grid-template-columns: 1fr; }
       .summary-card { padding: 14px 16px; }
       .summary-value { margin-top: 4px; font-size: 21px; }
       .panel { padding: 17px 14px; }
@@ -393,9 +448,9 @@
         <div class="summary-note" id="daily-total-note">Soma das reservas e despesas diárias</div>
       </article>
       <article class="summary-card">
-        <div class="summary-label">Rendimento registrado</div>
+        <div class="summary-label">Rendimento disponível</div>
         <div class="summary-value" id="income-total">—</div>
-        <div class="summary-note">Renda informada para a data selecionada</div>
+        <div class="summary-note">Renda menos os gastos do dia</div>
       </article>
       <article class="summary-card remaining">
         <div class="summary-label" id="remaining-label">Falta na semana</div>
@@ -418,11 +473,20 @@
           </label>
         </div>
 
-        <div class="income-box">
-          <label for="income">Quanto você recebeu neste dia?</label>
-          <div class="money-input">
-            <span id="currency-symbol">Kz</span>
-            <input id="income" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+        <div class="daily-input-grid">
+          <div class="income-box">
+            <label for="income">Quanto você recebeu neste dia?</label>
+            <div class="money-input">
+              <span id="currency-symbol">Kz</span>
+              <input id="income" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+            </div>
+          </div>
+          <div class="income-box expense-box">
+            <label for="expense">Quanto saiu em gastos neste dia?</label>
+            <div class="money-input">
+              <span id="expense-currency-symbol">Kz</span>
+              <input id="expense" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00">
+            </div>
           </div>
         </div>
 
@@ -444,7 +508,7 @@
           <div id="settings-list"></div>
           <div class="settings-actions"><button id="save-settings" class="secondary-button" type="button">Salvar valores</button></div>
         </details>
-        <p class="footnote">A distribuição fecha primeiro o restante semanal do Carro (46%), depois Emergência (12%), Poupanças (6%) e as demais obrigações da maior para a menor percentagem calculada. Por isso, quando o rendimento acabar antes, as obrigações menores podem receber zero. Nenhuma obrigação recebe acima da própria meta semanal ou diária. Se a renda superar todas as metas, o excedente fica sem destinação.</p>
+        <p class="footnote">O valor distribuído é o rendimento recebido menos os gastos informados no dia. A distribuição fecha primeiro o restante semanal do Carro (46%), depois Emergência (12%), Poupanças (6%) e as demais obrigações da maior para a menor percentagem calculada. Por isso, quando o rendimento acabar antes, as obrigações menores podem receber zero. Nenhuma obrigação recebe acima da própria meta semanal ou diária. Se a renda superar todas as metas, o excedente fica sem destinação.</p>
       </section>
 
       <section class="panel" aria-labelledby="history-title">
@@ -453,6 +517,10 @@
             <h2 id="history-title">Histórico de rendimentos</h2>
             <p class="panel-description">Seus lançamentos ficam salvos localmente neste navegador.</p>
           </div>
+        </div>
+        <div class="monthly-totals" aria-label="Totais produzidos por mês">
+          <div class="monthly-heading"><span>Total produzido por mês</span><span>Líquido</span></div>
+          <div id="monthly-list"></div>
         </div>
         <div id="history-list" class="history-list"></div>
         <div class="history-actions">
@@ -479,6 +547,7 @@
         currencySymbol: document.querySelector("#currency-symbol"),
         date: document.querySelector("#entry-date"),
         income: document.querySelector("#income"),
+        expense: document.querySelector("#expense"),
         list: document.querySelector("#obligation-list"),
         settings: document.querySelector("#settings-list"),
         history: document.querySelector("#history-list"),
@@ -494,7 +563,7 @@
           return {
             categories: Array.isArray(saved.categories) ? saved.categories : defaultCategories,
             entries: saved.entries && typeof saved.entries === "object" ? saved.entries : {},
-            currency: ["AOA", "USD", "EUR"].includes(saved.currency) ? saved.currency : "AOA"
+            currency: ["AOA", "BRL", "USD", "EUR"].includes(saved.currency) ? saved.currency : "AOA"
           };
         } catch (error) {
           console.error("Não foi possível carregar os dados salvos.", error);
@@ -695,9 +764,10 @@
 
       function render() {
         const dateString = elements.date.value;
-        const savedEntry = state.entries[dateString];
         const income = Math.max(0, Number(elements.income.value) || 0);
-        const { shares, totalTarget, allocated, remainder } = calculatedShares(income, dateString);
+        const expense = Math.max(0, Number(elements.expense.value) || 0);
+        const netIncome = Math.max(0, income - expense);
+        const { shares, totalTarget, allocated, remainder } = calculatedShares(netIncome, dateString);
         const dates = weekDates(dateString);
         const enteredByCategory = weeklyAllocations(dates, dateString, shares);
         const weeklyRows = state.categories.map(category => {
@@ -731,8 +801,9 @@
         }).formatToParts(0).find(part => part.type === "currency")?.value || state.currency;
 
         elements.currencySymbol.textContent = currencySymbol;
+        document.querySelector("#expense-currency-symbol").textContent = currencySymbol;
         document.querySelector("#daily-total").textContent = money(totalTarget);
-        document.querySelector("#income-total").textContent = money(income);
+        document.querySelector("#income-total").textContent = money(netIncome);
         document.querySelector("#remaining-label").textContent = "Falta para completar a semana";
         document.querySelector("#remaining-total").textContent = money(weeklyMissing);
         document.querySelector(".summary-card.remaining").classList.toggle("complete", weeklyMissing === 0);
@@ -801,11 +872,46 @@
           row.append(category, target, share);
           elements.list.append(row);
         }
+        renderMonthlyTotals();
         renderHistory();
-        if (savedEntry) {
-          document.querySelector("#income-total").textContent = money(savedEntry.income);
-        }
         return { income, shares, allocated, remainder };
+      }
+
+      function renderMonthlyTotals() {
+        const totals = new Map();
+        for (const [dateString, entry] of Object.entries(state.entries)) {
+          const monthKey = dateString.slice(0, 7);
+          if (!monthKey) continue;
+          const expense = Number(entry.expense) || 0;
+          const income = Number(entry.income) || 0;
+          const net = Math.max(0, income - expense);
+          totals.set(monthKey, (totals.get(monthKey) || 0) + net);
+        }
+        const recentMonths = [...totals.entries()]
+          .sort(([a], [b]) => b.localeCompare(a))
+          .slice(0, 12);
+        const container = document.querySelector("#monthly-list");
+        container.replaceChildren();
+        if (!recentMonths.length) {
+          const empty = document.createElement("div");
+          empty.className = "monthly-empty";
+          empty.textContent = "Nenhum mês registrado.";
+          container.append(empty);
+          return;
+        }
+        for (const [monthKey, total] of recentMonths) {
+          const date = new Date(`${monthKey}-01T12:00:00`);
+          const row = document.createElement("div");
+          row.className = "monthly-row";
+          const name = document.createElement("div");
+          name.className = "monthly-name";
+          name.textContent = date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+          const value = document.createElement("div");
+          value.className = "monthly-value";
+          value.textContent = money(total);
+          row.append(name, value);
+          container.append(row);
+        }
       }
 
       function renderHistory() {
@@ -832,7 +938,11 @@
           details.querySelector(".history-detail").textContent = `${entry.allocations.length} obrigações distribuídas`;
           const amounts = document.createElement("div");
           amounts.innerHTML = '<div class="history-amount"></div><div class="history-allocated"></div>';
-          amounts.querySelector(".history-amount").textContent = money(entry.income);
+          const expense = Number(entry.expense) || 0;
+          amounts.querySelector(".history-amount").textContent =
+            expense > 0
+              ? `${money(entry.income)} - ${money(expense)}`
+              : money(entry.income);
           amounts.querySelector(".history-allocated").textContent = `Distribuído: ${money(entry.allocated)}`;
           const remove = document.createElement("button");
           remove.type = "button";
@@ -847,7 +957,10 @@
             if (!confirmed) return;
             delete state.entries[dateString];
             persist();
-            if (elements.date.value === dateString) elements.income.value = "";
+            if (elements.date.value === dateString) {
+              elements.income.value = "";
+              elements.expense.value = "";
+            }
             render();
             elements.saveMessage.classList.remove("error");
             elements.saveMessage.textContent = "Lançamento do dia excluído.";
@@ -862,6 +975,7 @@
       renderSettings();
       if (state.entries[elements.date.value]) {
         elements.income.value = state.entries[elements.date.value].income;
+        elements.expense.value = state.entries[elements.date.value].expense || 0;
       }
       render();
 
@@ -870,8 +984,14 @@
         render();
       });
 
+      elements.expense.addEventListener("input", () => {
+        elements.saveMessage.textContent = "";
+        render();
+      });
+
       elements.date.addEventListener("change", () => {
         elements.income.value = state.entries[elements.date.value]?.income ?? "";
+        elements.expense.value = state.entries[elements.date.value]?.expense ?? "";
         elements.saveMessage.textContent = "";
         render();
       });
@@ -884,14 +1004,22 @@
 
       document.querySelector("#save-entry").addEventListener("click", () => {
         const income = Number(elements.income.value);
+        const expense = Number(elements.expense.value);
         if (!Number.isFinite(income) || income < 0) {
           elements.saveMessage.textContent = "Informe um rendimento válido.";
           elements.saveMessage.classList.add("error");
           return;
         }
-        const { shares, allocated, remainder } = calculatedShares(income, elements.date.value);
+        if (!Number.isFinite(expense) || expense < 0) {
+          elements.saveMessage.textContent = "Informe um gasto válido.";
+          elements.saveMessage.classList.add("error");
+          return;
+        }
+        const netIncome = Math.max(0, income - expense);
+        const { shares, allocated, remainder } = calculatedShares(netIncome, elements.date.value);
         state.entries[elements.date.value] = {
           income,
+          expense,
           allocated,
           remainder,
           allocations: shares.map(item => ({
@@ -934,6 +1062,7 @@
         state.entries = {};
         persist();
         elements.income.value = "";
+        elements.expense.value = "";
         render();
         elements.saveMessage.classList.remove("error");
         elements.saveMessage.textContent = "Histórico de rendimentos limpo.";
