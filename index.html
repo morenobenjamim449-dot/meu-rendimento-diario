@@ -282,7 +282,7 @@
     }
     .monthly-heading {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: minmax(110px, 1.4fr) repeat(5, minmax(62px, 1fr)) minmax(82px, 1fr);
       gap: 12px;
       padding: 12px 13px;
       background: #f7faf8;
@@ -292,19 +292,29 @@
       font-weight: 750;
       text-transform: uppercase;
       letter-spacing: .35px;
+      text-align: center;
     }
+    .monthly-heading > :first-child { text-align: left; }
+    .monthly-heading > :last-child { text-align: right; }
     .monthly-row {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: minmax(110px, 1.4fr) repeat(5, minmax(62px, 1fr)) minmax(82px, 1fr);
       gap: 12px;
-      align-items: center;
-      min-height: 46px;
+      align-items: start;
+      min-height: 58px;
       padding: 8px 13px;
       border-bottom: 1px solid var(--line);
+      text-align: center;
     }
     .monthly-row:last-child { border-bottom: 0; }
-    .monthly-name { font-size: 13px; font-weight: 650; }
-    .monthly-value { color: var(--green); font-size: 13px; font-weight: 750; text-align: right; }
+    .monthly-name { align-self: center; font-size: 13px; font-weight: 650; text-align: left; }
+    .monthly-week, .monthly-total { align-self: center; }
+    .monthly-week-value, .monthly-total-value { color: var(--green); font-size: 12px; font-weight: 750; }
+    .monthly-week-value { margin-top: 4px; }
+    .monthly-total { text-align: right; }
+    .monthly-total-value { font-size: 13px; }
+    .monthly-scroll { overflow-x: auto; }
+    .monthly-scroll-inner { min-width: 650px; }
     .monthly-empty {
       padding: 16px 13px;
       color: var(--muted);
@@ -521,8 +531,14 @@
           </div>
         </div>
         <div class="monthly-totals" aria-label="Totais produzidos por mês">
-          <div class="monthly-heading"><span>Total produzido por mês</span><span>Líquido</span></div>
-          <div id="monthly-list"></div>
+          <div class="monthly-scroll">
+            <div class="monthly-scroll-inner">
+              <div class="monthly-heading">
+                <span>Mês</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>Total</span>
+              </div>
+              <div id="monthly-list"></div>
+            </div>
+          </div>
         </div>
         <div id="history-list" class="history-list"></div>
         <div class="history-actions">
@@ -881,6 +897,7 @@
 
       function renderMonthlyTotals() {
         const totals = new Map();
+        const weekTotals = new Map();
         for (const [dateString, entry] of Object.entries(state.entries)) {
           const monthKey = dateString.slice(0, 7);
           if (!monthKey) continue;
@@ -888,6 +905,11 @@
           const income = Number(entry.income) || 0;
           const net = Math.max(0, income - expense);
           totals.set(monthKey, (totals.get(monthKey) || 0) + net);
+          const day = Number(dateString.slice(8, 10));
+          const weekIndex = Math.floor((day - 1) / 7);
+          if (!weekTotals.has(monthKey)) weekTotals.set(monthKey, [0, 0, 0, 0, 0]);
+          const monthWeeks = weekTotals.get(monthKey);
+          monthWeeks[weekIndex] = (monthWeeks[weekIndex] || 0) + net;
         }
         const recentMonths = [...totals.entries()]
           .sort(([a], [b]) => b.localeCompare(a))
@@ -908,10 +930,24 @@
           const name = document.createElement("div");
           name.className = "monthly-name";
           name.textContent = date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-          const value = document.createElement("div");
-          value.className = "monthly-value";
-          value.textContent = money(total);
-          row.append(name, value);
+          row.append(name);
+          const monthWeeks = weekTotals.get(monthKey) || [0, 0, 0, 0, 0];
+          monthWeeks.forEach((weekValue, index) => {
+            const week = document.createElement("div");
+            week.className = "monthly-week";
+            const weekValueElement = document.createElement("div");
+            weekValueElement.className = "monthly-week-value";
+            weekValueElement.textContent = money(weekValue);
+            week.append(weekValueElement);
+            row.append(week);
+          });
+          const monthTotal = document.createElement("div");
+          monthTotal.className = "monthly-total";
+          const totalValue = document.createElement("div");
+          totalValue.className = "monthly-total-value";
+          totalValue.textContent = money(total);
+          monthTotal.append(totalValue);
+          row.append(monthTotal);
           container.append(row);
         }
       }
